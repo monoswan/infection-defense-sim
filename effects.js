@@ -35,9 +35,11 @@ function newPol() {
 }
 
 // 실제로 효과를 내고 있는 단계: 단계를 올린 직후에는 지연 기간 동안 이전 단계가 유지되고, 내릴 때는 바로 적용된다.
-function effLevel(key, p, day) {
+function effLevel(key, p, day, pol) {
   if (p.level <= p.prev) return p.level;
-  return day >= p.since + POLICY_FX[key].delay + SCN.lawDelay ? p.level : p.prev;
+  let d = POLICY_FX[key].delay + SCN.lawDelay;
+  if (pol && !PREP_KEYS.includes(key)) d -= delayCutOf(pol, day);   // 비상대응계획: 긴급 정책의 시행 지연 단축 (대비 정책 자신은 제외)
+  return day >= p.since + Math.max(0, d) ? p.level : p.prev;
 }
 
 // 선택한 단계(g.set 또는 g.pol)를 정책 id로 읽는다
@@ -84,15 +86,15 @@ function nextEcon(econ, set, st) {
 }
 
 // pol: 새 정책 상태, evs: 진행 중인 이벤트 효과 목록, med: 의료 상태(0~100) → 그날 적용할 보정값 하나로 합친다
-function computePolicyMod(pol, day, evs = [], med = 100) {
+function computePolicyMod(pol, day, evs = [], med = 100, stock = STOCK_BASE, debt = 0) {
   const m = { ...LAW_NEUTRAL };
   let contactMul = 1, detect = 0;
-  const supported = effLevel('support', pol.support, day) >= 1;   // 지원이 있으면 제한 정책의 형평성 부담이 줄어든다
+  const supported = effLevel('support', pol.support, day, pol) >= 1;   // 지원이 있으면 제한 정책의 형평성 부담이 줄어든다
   for (const key of NEW_POLICIES) {
     const p = pol[key], def = POLICY_FX[key];
-    m.cost += def.daily[p.level];                    // 비용은 효과 지연과 관계없이 선택한 날부터 나간다
+    m.cost += def.daily[p.level] * costK(key);       // 비용은 효과 지연과 관계없이 선택한 날부터 나간다
     if (p.level > 0) m.count++;
-    const f = def.fx[effLevel(key, p, day)];
+    const f = def.fx[effLevel(key, p, day, pol)];
     const raw = def.fx[p.level];                     // 경제·사회 부담은 선택한 단계 기준으로 바로 나타난다 (지연 없음)
     const e = raw.econ || 0;
     m.econ += e < 0 ? e * SCN.econFragility : e * (key === 'support' ? SCN.supportMul : 1);
@@ -112,11 +114,17 @@ function computePolicyMod(pol, day, evs = [], med = 100) {
   m.vaxMul = SCN.unlock && SCN.unlock.vax ? (day < u ? 0 : Math.min(1, 0.25 + 0.75 * (day - u) / 45)) : 1;
   // 의료인력 상태가 나쁘면 쓸 수 있는 병상이 줄어든다 (게임 가정)
   m.bedMul = 0.7 + 0.3 * Math.min(100, Math.max(0, med)) / 100;
+  // Preparedness 효과 (prep.js): 즉시 감염을 줄이지 않고 대응 능력만 바꾼다
+  const pe = prepEffects(pol, day);
+  m.cost += debt * BUDGET * DEBT_SERVICE;   // 추가 재정을 쓰면 이자성 비용이 하루마다 든다 (재정 부담 지표 × 초기 예산)
+  m.fatal *= pe.fatal; m.beds += pe.beds; m.trust += pe.trust;
+  m.overPen = pe.overPen; m.comply = pe.comply; m.fatigue = pe.fatigue; m.medDecay = pe.medDecay; m.bedCostMul = pe.bedCostMul;
+  m.lag = pe.lag; m.setupMul = pe.setupMul; m.eventBed = pe.eventBed; m.supplyGuard = pe.supplyGuard;
   // 위기 이벤트의 지속 효과: 배수는 곱하고 나머지는 더한다
   for (const e of evs) {
     m.beta *= e.beta || 1;
     m.contact *= e.contact || 1;
-    m.beds += (e.beds || 0) * bedScale();
+    m.beds += (e.beds || 0) * bedScale() * (1 + pe.eventBed);
     m.vax += e.vax || 0;
     m.cost += e.cost || 0;
     m.econ += e.econ || 0;
@@ -125,6 +133,9 @@ function computePolicyMod(pol, day, evs = [], med = 100) {
     m.sever *= e.sever || 1;
     m.fatal *= e.fatal || 1;
   }
+  m.detect += pe.detect;
+  const short = shortageOf(stock);   // 의료물자(보호장비·검사 키트)가 부족하면 방역이 약해진다
+  m.beta *= 1 + 0.06 * short; m.fatal *= 1 + 0.10 * short; m.detect = Math.max(0, m.detect - 0.03 * short);
   m.beta = Math.min(2, m.beta);
   m.contact = Math.min(1.5, m.contact);
   m.detect = Math.min(0.5, m.detect);

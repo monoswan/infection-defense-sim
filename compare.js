@@ -88,10 +88,10 @@ function policyCostOf(key, w) {
   let lv = 0, idx = 0, spend = 0;
   for (let d = 0; d < w.timeline.length; d++) {
     while (idx < acts.length && acts[idx].day <= d) {
-      spend += Math.max(0, def.setup[acts[idx].v] - def.setup[lv]);   // 단계를 올릴 때 한 번 내는 비용
+      spend += Math.max(0, def.setup[acts[idx].v] - def.setup[lv]) * costK(key);   // 단계를 올릴 때 한 번 내는 비용
       lv = acts[idx++].v;
     }
-    spend += def.daily[lv];                                          // 하루 유지비
+    spend += def.daily[lv] * costK(key);                                          // 하루 유지비
   }
   return spend;
 }

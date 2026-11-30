@@ -33,14 +33,15 @@ const ZERO_SET = { mask: 0, dist: 0, vax: 0, bed: 0 };
 //  beta·contact: 배수, beds·vax: 더하기, detect: 조기 발견·격리율 더하기,
 //  sever·fatal·imp: 중증화·사망·해외유입 배수, cost·econ: 하루 비용·경제 변화, trust·equity: 하루 신뢰도·형평성 변화,
 //  bedMul: 의료인력 상태에 따른 병상 사용 가능 비율, vaxMul: 백신 공급 증가 속도
-const LAW_NEUTRAL = { beta: 1, contact: 1, beds: 0, vax: 0, cost: 0, econ: 0, count: 0, detect: 0, sever: 1, fatal: 1, imp: 1, trust: 0, equity: 0, bedMul: 1, vaxMul: 1 };
+const LAW_NEUTRAL = { beta: 1, contact: 1, beds: 0, vax: 0, cost: 0, econ: 0, count: 0, detect: 0, sever: 1, fatal: 1, imp: 1, trust: 0, equity: 0, bedMul: 1, vaxMul: 1,
+  overPen: 2, comply: 1, fatigue: 1, medDecay: 1, bedCostMul: 1, lag: 7, setupMul: 1, eventBed: 0, supplyGuard: 0 };   // 뒤쪽 9개: Preparedness 효과(prep.js), 중립값이면 영향 없음
 function lawOf(set) { return set.lawMod || LAW_NEUTRAL; }
 
 // ── 시나리오(국가 조건) ─────────────────────────────
 const DEFAULT_SCN = {
   id: 'default', pop: 1000000, seedPer100k: 25, bedsPer100k: 300, budget: 2000, trust: 70, equity: 70,
   econFragility: 1, density: 0, aged65: 17, importPer100kDay: 0, testBase: 0,
-  distMul: 1, maskMul: 1, lawEff: 1, lawDelay: 0, borderMul: 1, supportMul: 1, realStart: '', unlock: null, limits: null,
+  distMul: 1, maskMul: 1, lawEff: 1, lawDelay: 0, borderMul: 1, supportMul: 1, costMul: 1, medMul: 1, admMul: 1, realStart: '', unlock: null, limits: null,
 };
 function deriveScenario(sc) {
   const full = { ...DEFAULT_SCN, ...sc };
@@ -85,9 +86,10 @@ const WARMUP_DAYS = 14;     // 처음 2주는 감염이 천천히 퍼져서 규�
 const WARMUP_FACTOR = 0.6;
 
 function effectiveBeta(set, day = 0) {
-  const mask = set.mask ? 1 - maskEff(set.mask) : 1;
+  const comply = lawOf(set).comply;   // 대국민 교육으로 시민 협조가 늘면 마스크·거리두기 효과가 커진다 (중립 1)
+  const mask = set.mask ? 1 - Math.min(0.9, maskEff(set.mask) * comply) : 1;
   const warm = day < WARMUP_DAYS ? WARMUP_FACTOR : 1;
-  return PARAM.beta * SCN.betaMul * warm * mask * (1 - distEff(set.dist)) * lawOf(set).beta;
+  return PARAM.beta * SCN.betaMul * warm * mask * (1 - Math.min(0.9, distEff(set.dist) * comply)) * lawOf(set).beta;
 }
 
 // 지금 정책이 계속될 때 감염자 1명이 평균 몇 명을 감염시키는지 (실효 재생산수)
@@ -130,7 +132,7 @@ function stepDay(st, set) {
     const out1 = PARAM.rec1 * I1 * DT;                           // I1 이탈
     const sev = out1 * pSev;                                     // I1 → I2
     const out2 = PARAM.rec2 * I2 * DT;                           // I2 이탈
-    const q = Math.min(0.5, fatal * (I2 > cap ? 2 : 1));         // 병상 부족 시 사망률 2배
+    const q = Math.min(0.5, fatal * (I2 > cap ? lm.overPen : 1));  // 병상 부족 시 사망률 2배 (의료진 교육 시 완화)
     const die = out2 * q;                                        // I2 → D
 
     S -= infl + vac + imported;

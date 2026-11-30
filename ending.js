@@ -11,8 +11,8 @@ function updateSocial(w, set, st) {
   const share = (st.I1 + st.I2) / POP;
   const over = st.I2 > bedCapacity(set);
   let t = lm.trust, q = lm.equity, m = 0;
-  if (over) { t -= 0.35; q -= 0.15; m -= 1.2; } else { m += 0.12; }   // 병상 초과: 시민 불안, 취약계층 치료 지연, 의료진 소진
-  if (set.dist === 3) { t -= 0.12; q -= 0.08; }                       // 강한 거리두기가 길어지면 피로감과 취약계층 부담
+  if (over) { t -= 0.35; q -= 0.15; m -= 1.2 * lm.medDecay; } else { m += 0.12; }   // 병상 초과: 시민 불안, 취약계층 치료 지연, 의료진 소진
+  if (set.dist === 3) { t -= 0.12 * lm.fatigue; q -= 0.08 * lm.fatigue; }                       // 강한 거리두기가 길어지면 피로감과 취약계층 부담
   else if (set.dist === 2) t -= 0.03;
   if (share > 0.01) t -= 0.08;                                        // 유행이 크면 불안
   if (share < 0.001) t += 0.05;                                       // 안정되면 신뢰 회복
@@ -40,9 +40,9 @@ function calcResult(g) {
   const medical = clamp100(0.6 * g.med + 0.4 * (100 - Math.min(100, g.overflowDays * 3)));
   const base = noPolicyWorld(g);
   const gain = outbreak - outbreakScore(base);                       // 정책으로 지켜 낸 방역 점수
-  const spentPct = (BUDGET - g.budget) / BUDGET * 100;
+  const spentPct = spentOf(g) / BUDGET * 100;
   const efficiency = clamp100(gain <= 0 ? 0 : gain / Math.max(5, spentPct) * 35);   // 예산 1%당 지켜 낸 방역 점수
-  const W = SCN.weights || WEIGHTS_DEFAULT;
+  const W0 = SCN.weights || WEIGHTS_DEFAULT, W = [...W0.map(x => x * 0.93), 0.07];   // 재정 건전성에 7%, 나머지는 비율대로 줄인다
   const metrics = [
     { name: '감염 억제 성과', value: outbreak, w: W[0], note: `누적 감염 ${fmtNum(st.cumInf)}명, 사망 ${fmtNum(st.D)}명 (10만 명당 ${fmtPer100k(st.cumInf)}명 / ${per100k(st.D).toFixed(1)}명)` },
     { name: '경제적 피해', value: g.econ, w: W[1], note: `경제지수 ${g.econ.toFixed(1)} (높을수록 피해가 적음)` },
@@ -50,6 +50,7 @@ function calcResult(g) {
     { name: '정부 신뢰도', value: g.trust, w: W[3], note: `신뢰도 ${Math.round(g.trust)}` },
     { name: '사회적 형평성', value: g.equity, w: W[4], note: `형평성 ${Math.round(g.equity)} (취약계층 보호)` },
     { name: '정책의 비용 대비 효과', value: efficiency, w: W[5], note: `정책 없이는 방역 점수 ${Math.round(outbreakScore(base))} → 실제 ${Math.round(outbreak)}, 예산 ${spentPct.toFixed(0)}% 사용` },
+    { name: '재정 건전성', value: fiscalScore(g), w: W[6], note: `재정 부담 ${Math.round(g.debt)} · 추가 재정 확보 ${g.grants}회 (+${fmtNum(g.grantTotal)}억)` },
   ];
   const total = metrics.reduce((s, m) => s + m.value * m.w, 0);
   const collapse = g.overflowDays >= COLLAPSE_OVERFLOW_DAYS || medical < 25;

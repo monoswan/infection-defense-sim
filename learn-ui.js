@@ -72,6 +72,5 @@ function buildLearn() {
   document.getElementById('learn').onclick = e => { if (e.target.id === 'learn') close(); };
   document.getElementById('learn-tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { learnTab = b.dataset.tab; renderLearn(); } };
   document.getElementById('learn-body').onclick = e => { const b = e.target.closest('button[data-hc]'); if (b) { learnCountry = b.dataset.hc; renderLearn(); } };
-  document.getElementById('btn-learn').onclick = () => openLearn();
   document.getElementById('menu-learn').onclick = () => openLearn();
 }

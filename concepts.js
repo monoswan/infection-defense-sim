@@ -13,6 +13,8 @@ const CONCEPTS = {
 
 // 정책 → 관련 개념 (카드에 표시)
 const POLICY_CONCEPT = {
+  plan: ['preparedness', 'response'], train: ['preparedness', 'resilience'], stock: ['preparedness', 'risk'],
+  watch: ['preparedness', 'response'], bedplan: ['preparedness', 'resilience'], risk: ['preparedness', 'vulnerability'],
   mask: ['mitigation'], dist: ['mitigation', 'tradeoff'], school: ['tradeoff', 'vulnerability'], test: ['preparedness', 'mitigation'],
   isolate: ['response', 'vulnerability'], bed: ['preparedness', 'resilience'], border: ['risk', 'mitigation'],
   support: ['recovery', 'vulnerability'], vax: ['preparedness', 'mitigation'],

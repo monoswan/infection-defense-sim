@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="result.css">
   <script src="https://cdn.jsdelivr.net/npm/p5@2.3.4/lib/p5.js"></script>
 </head>
 <body>
@@ -39,82 +41,55 @@
   </div>
 
   <div id="game-view" class="hidden">
-  <header class="top">
-    <div>
-      <h1>🦠 감염병 도시 방어 시뮬레이터</h1>
-      <p class="goal">목표: 180일 동안 예산 2,000억 원 안에서 감염자와 사망자를 줄이면서 경제·의료체계·시민 신뢰·형평성도 지키세요.</p>
-    </div>
-    <div class="clock">
-      <span id="day-label">0일차 / 180일</span>
-      <span id="country-label" class="country-label"></span>
-      <button id="btn-change-country">국가 변경</button>
-      <button id="btn-medical">🏥 의료자원</button>
-      <button id="btn-learn">📘 학습</button>
-      <button id="btn-compare">🔬 정책 효과 비교</button>
-      <button id="btn-laws">📜 방역 법률·정책</button>
-      <button id="btn-help">도움말</button>
-      <button class="speed" data-speed="0">⏸ 일시정지</button>
-      <button class="speed" data-speed="1">▶ 1배속</button>
-      <button class="speed" data-speed="2">▶▶ 2배속</button>
-      <button class="speed" data-speed="4">▶▶▶ 4배속</button>
-    </div>
-  </header>
-
-  <div id="next-step" class="next-step"></div>
-  <div id="active-policies" class="active-policies"></div>
-  <div id="mission-bar" class="mission-bar"></div>
-  <div id="active-events" class="active-events hidden"></div>
-  <div id="concept-note" class="concept-note hidden"></div>
-
-  <div class="layout">
-    <aside class="panel" id="policies">
-      <h2>정책 선택</h2>
-      <p class="hint">정책은 선택한 다음 날부터 적용됩니다.</p>
-      <div class="card">
-        <div class="card-title">😷 마스크 착용</div>
-        <p class="card-desc" id="desc-mask"></p>
-        <p class="card-now" id="now-mask"></p>
-        <div class="seg" id="seg-mask"></div>
+  <div id="topbar" class="topbar">
+    <div class="tb-row">
+      <div class="tb-id">
+        <span id="country-label" class="country-label"></span>
+        <span id="day-label"></span>
       </div>
-      <div class="card">
-        <div class="card-title">🚶 사회적 거리두기</div>
-        <p class="card-desc" id="desc-dist"></p>
-        <p class="card-now" id="now-dist"></p>
-        <div class="seg" id="seg-dist"></div>
-        <button id="btn-auto" class="wide auto-btn"></button>
-      </div>
-      <div class="card">
-        <div class="card-title">💉 백신 접종</div>
-        <p class="card-desc" id="desc-vax"></p>
-        <p class="card-now" id="now-vax"></p>
-        <div class="seg" id="seg-vax"></div>
-      </div>
-      <div class="card">
-        <div class="card-title">🛏 병상 확충</div>
-        <p class="card-desc" id="desc-bed"></p>
-        <p class="card-now" id="now-bed"></p>
-        <button id="btn-bed" class="wide"></button>
-      </div>
-    </aside>
-
-    <section class="center">
-      <div class="stats" id="stats"></div>
-      <div class="panel map-panel">
-        <div class="map-head">
-          <h2>도시 지도 (실시간)</h2>
-          <button id="btn-map">지도 끄기</button>
+      <div class="tb-ctrl">
+        <button id="btn-pending-ev" class="pending-ev hidden">🚨 미해결 특별사건</button>
+        <button id="btn-result" class="pending-ev result-btn hidden">📋 결과 보기</button>
+        <div class="speedbox" role="group" aria-label="진행 속도">
+          <button class="speed" data-speed="0" title="일시정지">⏸ 정지</button>
+          <button class="speed" data-speed="1" title="1배속">▶ 1×</button>
+          <button class="speed" data-speed="2" title="2배속">▶▶ 2×</button>
+          <button class="speed" data-speed="4" title="4배속">▶▶▶ 4×</button>
+          <button class="speed" data-speed="8" title="8배속 (하루 약 0.75초)">⏩ 8×</button>
+          <button class="speed" data-speed="16" title="16배속 (하루 약 0.4초)">⏭ 16×</button>
         </div>
-        <div id="map-wrap"><canvas id="map-canvas"></canvas></div>
-        <div id="map-legend" class="map-legend"></div>
+        <button id="btn-change-country" class="ghost icon" title="국가 변경">↩</button>
+        <button id="btn-help" class="ghost icon" title="도움말">?</button>
       </div>
-      <main id="chart-slot"></main>
-      <div class="panel">
-        <h2>사건 기록</h2>
-        <ol id="log" class="log"></ol>
-      </div>
-    </section>
+    </div>
   </div>
 
+  <main id="dash" class="dash">
+    <button id="alert-banner" class="alert-banner ok"></button>
+    <div id="next-step" class="next-step"></div>
+    <section id="kpis" class="kpis"></section>
+    <section class="trend" id="trend-card" data-go="detail-pane:charts" role="button" tabindex="0">
+      <div class="kpi-label">📈 최근 30일 감염 추세 <span class="help" tabindex="0" data-tip="현재 감염자 수의 변화입니다. 선이 오르면 확산 중, 내리면 감소 중입니다. 눌러서 상세 그래프를 봅니다.">ⓘ</span>
+        <span id="trend-hint" class="trend-hint">👆 그래프를 누르면 자세한 상황을 볼 수 있어요</span>
+        <span id="trend-note" class="trend-note"></span></div>
+      <canvas id="trend-canvas"></canvas>
+    </section>
+    <section class="foot">
+      <div id="mission-bar" class="goal-card"></div>
+      <button id="active-policies" class="policy-count"></button>
+    </section>
+    <div id="active-events" class="active-events hidden"></div>
+    <div id="concept-note" class="concept-note hidden"></div>
+  </main>
+  <nav id="dock" class="dock" aria-label="게임 메뉴">
+    <div id="dock-sub" class="dock-sub"></div>
+    <div class="dock-main">
+      <button data-group="home" title="감염·의료·예산 현황과 경고">🏠<span>상황 파악</span><i id="alert-badge" class="badge hidden"></i></button>
+      <button data-group="act" class="primary" title="방역 정책과 의료자원 결정">🛡<span>대응 결정</span></button>
+      <button data-group="analyze" title="그래프·통계·정책 효과 비교">📈<span>결과 분석</span></button>
+      <button data-group="learn" title="재난관리 학습과 기록">📘<span>학습</span></button>
+    </div>
+  </nav>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -136,51 +111,108 @@
     </div>
   </div>
 
-  <div id="laws" class="modal hidden">
+  <div id="laws" class="view hidden">
     <div class="result-box laws-box">
       <div class="laws-head">
         <h2 id="laws-title">📜 방역 법률·정책</h2>
         <button id="btn-laws-close">닫기 ✕</button>
       </div>
-      <p class="hint">각 카드의 <b>📖 역사적 사실</b>은 실제 있었던 일이고, <b>🎮 게임에서의 가정</b>은 게임 균형을 위해 임의로 정한 수치입니다. 실제 효과를 측정한 값이 아닙니다.</p>
+      <div class="pol-grid">
+      <aside id="pol-left" class="pol-left"></aside>
+      <section class="pol-right">
       <p id="laws-budget" class="laws-budget"></p>
+      <details id="quick-ctl" class="quick">
+        <summary>⚡ 빠른 조절 · 자동 거리두기</summary>
+        <div class="quick-grid" id="policies">
+          <div class="card"><div class="card-title">😷 마스크 착용</div><p class="card-desc" id="desc-mask"></p><p class="card-now" id="now-mask"></p><div class="seg" id="seg-mask"></div></div>
+          <div class="card"><div class="card-title">🚶 사회적 거리두기</div><p class="card-desc" id="desc-dist"></p><p class="card-now" id="now-dist"></p><div class="seg" id="seg-dist"></div><button id="btn-auto" class="wide auto-btn"></button></div>
+          <div class="card"><div class="card-title">💉 백신 접종</div><p class="card-desc" id="desc-vax"></p><p class="card-now" id="now-vax"></p><div class="seg" id="seg-vax"></div></div>
+          <div class="card"><div class="card-title">🛏 병상 확충</div><p class="card-desc" id="desc-bed"></p><p class="card-now" id="now-bed"></p><button id="btn-bed" class="wide"></button></div>
+        </div>
+      </details>
       <div id="laws-list" class="laws-list"></div>
+      <nav id="pol-pager" class="pol-pager" aria-label="재난관리 단계 페이지"></nav>
+      </section>
+      </div>
     </div>
   </div>
 
-  <div id="event" class="modal hidden"><div id="event-box" class="result-box event-box"></div></div>
+  <div id="detail" class="view hidden"><div class="result-box laws-box">
+    <div class="laws-head"><h2>📊 상세 분석</h2><button id="detail-close">닫기 ✕</button></div>
+    <div id="detail-tabs" class="seg laws-tabs hidden">
+      <button data-pane="stats">📋 전체 지표</button><button data-pane="charts">📉 상세 그래프</button><button data-pane="map">🗺 도시 지도</button>
+    </div>
+    <div class="laws-list">
+      <div class="dpane" id="dpane-stats"><p class="hint">각 카드 위에 마우스를 올리거나 ⓘ를 누르면 지표의 뜻이 나옵니다.</p><div class="stats" id="stats"></div></div>
+      <div class="dpane hidden" id="dpane-charts"><div id="chart-slot"></div></div>
+      <div class="dpane hidden" id="dpane-map">
+        <div class="map-head"><h3>도시 지도 (실시간)</h3><button id="btn-map">지도 끄기</button></div>
+        <div id="map-wrap"><canvas id="map-canvas"></canvas></div>
+        <div id="map-legend" class="map-legend"></div>
+      </div>
+    </div>
+  </div></div>
+
+  <div id="alerts" class="view hidden"><div class="result-box laws-box">
+    <div class="laws-head"><h2>🔔 알림</h2><button id="alerts-close">닫기 ✕</button></div>
+    <p class="hint">가장 중요한 경고 하나만 현황 화면에 나옵니다. 나머지는 여기서 확인하고, 눌러서 관련 화면으로 이동하세요.</p>
+    <div id="alerts-body" class="laws-list"></div>
+  </div></div>
+
+  <div id="evlog" class="view hidden"><div class="result-box laws-box">
+    <div class="laws-head"><h2>🗂 이벤트 기록</h2><button id="evlog-close">닫기 ✕</button></div>
+    <div class="laws-list">
+      <h3>내가 내린 결정</h3><div id="decisions"></div>
+      <h3>사건 기록</h3><ol id="log" class="log"></ol>
+    </div>
+  </div></div>
+
+  <div id="prep-setup" class="modal hidden"><div class="result-box ps-box">
+    <div class="ps-head"><h2>🧰 게임 시작 전 — 미리 대비하세요</h2><span id="ps-title-sub" class="hint"></span></div>
+    <p class="ps-intro"><b>Preparedness(재난 대비)</b>는 위기가 커지기 전에 계획·자원·훈련을 갖추는 단계입니다. 감염자를 바로 줄이지는 않고 <b>준비 기간</b> 뒤부터 앞으로의 대응 능력을 키우며, 늦게 시행할수록 효과가 줄어듭니다. 예산을 쓰면 초기 방역에 쓸 돈이 줄므로 <b>전부 켜는 것이 항상 최선은 아닙니다.</b> (효과는 교육용 게임의 가정입니다.)</p>
+    <div id="ps-list" class="ps-list"></div>
+    <div id="ps-summary" class="ps-summary"></div>
+    <div class="ps-foot"><button id="ps-skip" class="ghost">건너뛰기 (대비 없이 시작)</button><button id="ps-go" class="big" disabled>정책을 선택하세요</button></div>
+  </div></div>
+
+  <div id="event" class="modal panel-modal hidden"><div id="event-box" class="result-box event-box"></div></div>
 
   <div id="result" class="modal hidden"></div>
 
-  <div id="medical" class="modal hidden"><div class="result-box laws-box">
+  <div id="medical" class="view hidden"><div class="result-box laws-box">
     <div class="laws-head"><h2>🏥 의료자원 관리</h2><button id="medical-close">닫기 ✕</button></div>
     <div id="medical-body"></div>
   </div></div>
 
-  <div id="records" class="modal hidden"><div class="result-box laws-box">
+  <div id="records" class="view hidden"><div class="result-box laws-box">
     <div class="laws-head"><h2>📊 국가별 기록 비교</h2><button id="records-close">닫기 ✕</button></div>
     <div id="records-tabs" class="seg laws-tabs"></div>
     <div id="records-body" class="laws-list"></div>
   </div></div>
 
-  <div id="learn" class="modal hidden"><div class="result-box laws-box">
+  <div id="learn" class="view hidden"><div class="result-box laws-box">
     <div class="laws-head"><h2>📘 재난관리 학습 · 실제 역사</h2><button id="learn-close">닫기 ✕</button></div>
     <div id="learn-tabs" class="seg laws-tabs"></div>
     <div id="learn-body" class="laws-list"></div>
   </div></div>
 
-  <div id="compare" class="modal hidden"><div id="compare-box" class="result-box compare-box"></div></div>
+  <div id="compare" class="view hidden"><div id="compare-box" class="result-box compare-box"></div></div>
 
   <script src="model.js"></script>
   <script src="policy.js"></script>
   <script src="countries.js"></script>
   <script src="scenario.js"></script>
   <script src="effects.js"></script>
+  <script src="prep.js"></script>
+  <script src="budget.js"></script>
   <script src="world.js"></script>
   <script src="chart.js"></script>
   <script src="map.js"></script>
   <script src="ui.js"></script>
   <script src="policy-ui.js"></script>
+  <script src="phases.js"></script>
+  <script src="prep-setup.js"></script>
+  <script src="policy-page.js"></script>
   <script src="compare.js"></script>
   <script src="compare-ui.js"></script>
   <script src="concepts.js"></script>
@@ -190,6 +222,9 @@
   <script src="missions.js"></script>
   <script src="records.js"></script>
   <script src="result-ui.js"></script>
+  <script src="result-pages.js"></script>
+  <script src="result-pages2.js"></script>
+  <script src="result-nav.js"></script>
   <script src="ending.js"></script>
   <script src="events.js"></script>
   <script src="events2.js"></script>
@@ -197,8 +232,12 @@
   <script src="events-uk-de-nz.js"></script>
   <script src="history-a.js"></script>
   <script src="history-b.js"></script>
+  <script src="budget-events.js"></script>
   <script src="events-ui.js"></script>
+  <script src="event-window.js"></script>
   <script src="screens.js"></script>
+  <script src="dash.js"></script>
+  <script src="dash-panels.js"></script>
   <script src="sketch.js"></script>
 </body>
 </html>

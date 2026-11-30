@@ -137,6 +137,5 @@ function drawCompareChart(cv, title, A, B, mkA, mkB, fmt, h, zero = true) {
 }
 
 function buildCompare() {
-  document.getElementById('btn-compare').onclick = openCompare;
   document.getElementById('compare').onclick = e => { if (e.target.id === 'compare') e.target.classList.add('hidden'); };
 }

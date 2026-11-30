@@ -21,7 +21,7 @@ function saveRecord(w, res, missions, achievements) {
     total: res.total, ending: res.ending.title, collapse: res.collapse,
     metrics: res.metrics.map(m => Math.round(m.value)),
     cum100k: per100k(w.st.cumInf), dead100k: per100k(w.st.D), overflowDays: w.overflowDays,
-    econ: w.econ, trust: w.trust, equity: w.equity, satisfaction: satisfactionOf(w), spent: BUDGET - w.budget,
+    econ: w.econ, trust: w.trust, equity: w.equity, satisfaction: satisfactionOf(w), spent: spentOf(w),
     base: { cum100k: per100k(b.st.cumInf), dead100k: per100k(b.st.D) },
     strategy: strat.best, missionsOk: missions.filter(m => m.ok).length, missionsAll: missions.length,
     achievements: achievements.map(a => a.id),

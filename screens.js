@@ -8,8 +8,9 @@ function showScreen(name) {
   }
   document.getElementById('game-view').classList.toggle('hidden', name !== 'game');
   document.getElementById('toast').classList.remove('show');
+  document.body.classList.toggle('ingame', name === 'game');
   if (name !== 'game') {
-    for (const id of ['result', 'event', 'laws', 'guide', 'compare', 'learn', 'medical', 'records']) document.getElementById(id).classList.add('hidden');
+    for (const id of ['result', 'event', 'laws', 'guide', 'compare', 'learn', 'medical', 'records', 'detail', 'alerts', 'evlog', 'prep-setup']) document.getElementById(id).classList.add('hidden');
   } else {
     windowResized();   // 숨겨져 있던 캔버스 크기를 다시 맞춘다
   }
@@ -81,7 +82,7 @@ function renderBrief(id) {
     <h3>🔒 시점에 따라 열리는 정책 <small class="hint">(실제 역사에서 그 시점 이후에야 가능했던 정책은 게임에서도 잠겨 있습니다)</small></h3>
     <ul>${unlockLines(c).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
     <h3>📊 최종 평가 기준 <small class="hint">(교육용 · 나라마다 가중치가 다름)</small></h3>
-    <p>${METRIC_NAMES.map((n, i) => `${n} <b>${Math.round(c.weights[i] * 100)}%</b>`).join(' · ')}</p>
+    <p>${METRIC_NAMES.map((n, i) => `${n} <b>${Math.round([...c.weights.map(x => x * 0.93), 0.07][i] * 100)}%</b>`).join(' · ')}</p>
     <ul>${(MISSIONS[c.id] || []).map(m => `<li>미션: <b>${esc(m.title)}</b> — ${esc(m.desc)}</li>`).join('')}</ul>
     <section class="goal-box"><h4>🎯 이번 시나리오의 목표</h4>
       <p><b>${esc(c.goal.title)}</b></p><p>${esc(c.goal.text)}</p>
@@ -99,7 +100,7 @@ function startCountry(id) {
   const c = COUNTRY_BY_ID[id];
   if (!c) return;
   applyScenario(c);
-  for (const m of ['result', 'event', 'compare']) document.getElementById(m).classList.add('hidden');
+  for (const m of ['result', 'event', 'compare', 'laws', 'medical', 'learn', 'detail', 'alerts', 'evlog']) document.getElementById(m).classList.add('hidden');
   document.getElementById('log').innerHTML = '';
   acc = 0;
   newGame();
@@ -107,7 +108,7 @@ function startCountry(id) {
   document.getElementById('country-label').innerHTML = `${flagHtml(c)} ${esc(c.name)}`;
   renderAll();
   showScreen('game');
-  notifyStart();
+  openPrepSetup();   // 시작 전에 Preparedness 정책을 고른다 (prep-setup.js)
 }
 
 function goToSelect() {

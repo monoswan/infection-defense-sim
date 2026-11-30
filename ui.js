@@ -26,6 +26,7 @@ function buildControls() {
   buildLearn();
   buildMedical();
   buildRecords();
+  buildDash();
   document.getElementById('btn-guide-start').onclick = () => document.getElementById('guide').classList.add('hidden');
 }
 
@@ -95,7 +96,7 @@ function toggleAuto() {
 }
 
 function setSpeed(s) {
-  if (game.ended || game.pending) return;
+  if (game.ended || game.pending || !document.getElementById('prep-setup').classList.contains('hidden')) return;   // 미해결 이벤트·시작 전 대비 창에서는 시간이 흐르지 않는다
   game.speed = s;
   renderAll();
 }
@@ -125,7 +126,7 @@ function renderAll() {
   autoBtn.disabled = game.ended;
   markActive(document.getElementById('seg-vax'), set.vax);
 
-  const bedCost = bedUpgradeCost(set.bed);
+  const bedCost = bedUpgradeCost(set.bed, set);
   const bedBtn = document.getElementById('btn-bed');
   bedBtn.textContent = bedCost === null ? '확충 완료 (최대)' : `병상 확충 (${bedCost}억 원)`;
   bedBtn.disabled = bedCost === null || game.ended;
@@ -143,6 +144,7 @@ function renderAll() {
   renderMedical();
   renderMissions();
   renderEventBar();
+  renderDash();
 }
 
 // 정책 카드에 지금 실제로 적용 중인 효과를 보여 준다
@@ -171,11 +173,11 @@ function renderNextStep() {
   if (game.ended) {
     msg = '게임이 끝났습니다. 아래 결과를 확인하고 다시 시작해 보세요.';
   } else if (st.day === 0 && untouched) {
-    msg = '👉 첫 행동: 사회적 거리두기 "약"을 눌러 보세요. 선택은 다음 날부터 적용됩니다.';
+    msg = '👉 첫 결정: 지금 방역을 강화할까요, 미래의 위기에 대비할까요? 🛡 대응 결정에서 고르세요.';
   } else if (st.day === 0 && game.speed === 0) {
-    msg = '👉 다음 행동: ▶ 1배속을 눌러 하루를 시작하세요.';
+    msg = '⏸ 일시정지 중입니다. ▶ 1×를 눌러 하루를 시작하세요.';
   } else if (st.I2 > bedCapacity(set)) {
-    msg = `🚨 중증 환자 ${fmtNum(st.I2)}명이 병상(${fmtNum(bedCapacity(set))}개)을 넘었습니다. 사망률이 2배입니다. 병상을 확충하거나 거리두기를 강화하세요.`;
+    msg = '👉 병상을 확충하거나 거리두기를 강화하세요.';
     cls = 'alert';
   } else if (game.speed === 0) {
     msg = '⏸ 일시정지 중입니다. ▶ 를 눌러 계속하세요.';
@@ -222,6 +224,7 @@ function renderStats() {
       st.I2 > cap ? '<div class="stat-delta bad">⚠ 병상 초과</div>' : ''],
     ['남은 예산', `${fmtNum(game.budget)}억`, '#fde68a', deltaHtml('budget', false)],
     ['하루 비용', `${dailyCost(set).toFixed(1)}억`, '#c4b5fd', ''],
+    ['재정 부담', Math.round(game.debt), game.debt >= 50 ? '#f87171' : game.debt >= 25 ? '#fbbf24' : '#86efac', `<div class="stat-note">추가 재정 ${game.grants}/${MAX_GRANTS}회 (+${fmtNum(game.grantTotal)}억)</div>`],
     ['경제지수', game.econ.toFixed(1), game.econ < 50 ? '#f87171' : '#86efac', econDeltaHtml()],
     ['시민 신뢰', Math.round(game.trust), game.trust < 40 ? '#f87171' : '#86efac', '<div class="stat-note">낮으면 엔딩에 불리</div>'],
     ['형평성', Math.round(game.equity), game.equity < 40 ? '#f87171' : '#86efac', '<div class="stat-note">취약계층 보호</div>'],
@@ -231,7 +234,7 @@ function renderStats() {
       '<div class="stat-note">1 넘으면 확산, 1 아래면 감소</div>'],
   ];
   document.getElementById('stats').innerHTML = cards.map(([label, value, color, extra]) =>
-    `<div class="stat"><div class="stat-label">${label}</div>` +
+    `<div class="stat" data-label="${label}" title="${esc(METRIC_HELP[label] || '')}"><div class="stat-label">${label} ${helpHtml(label)}</div>` +
     `<div class="stat-value" style="color:${color}">${value}</div>${extra}</div>`
   ).join('');
 }

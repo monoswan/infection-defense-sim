@@ -47,25 +47,25 @@ function autoDistLevel(st) {
 
 // 그날의 정책 유지비 합계 (억 원)
 function dailyCost(set) {
-  return MASK_COST[set.mask] + DIST_COST[set.dist] + VAX_COST[set.vax] + BED_UPKEEP * set.bed + lawOf(set).cost;
+  return MASK_COST[set.mask] * costK('mask') + DIST_COST[set.dist] * costK('dist') + VAX_COST[set.vax] * costK('vax') + BED_UPKEEP * set.bed * costK('bed') + lawOf(set).cost;
 }
 
 // 다음 병상 단계로 올릴 때 드는 1회 비용 (최대 단계면 null)
-function bedUpgradeCost(level) {
-  return level >= BED_MAX ? null : BED_BUY[level + 1];
+function bedUpgradeCost(level, set) {
+  return level >= BED_MAX ? null : Math.round(BED_BUY[level + 1] * costK('bed') * (set ? lawOf(set).bedCostMul : 1));   // 병상 사전 확보계획이 있으면 비용 절감
 }
 
 // 정책별 누적 지출 (억 원): 기록된 선택 일지와 최종 병상 단계 기준
 function policyCosts(timeline, finalBed, lawUpfront = 0) {
   const c = { mask: 0, dist: 0, vax: 0, bed: 0, law: lawUpfront };
   timeline.forEach(s => {
-    c.mask += MASK_COST[s.mask];
-    c.dist += DIST_COST[s.dist];
-    c.vax += VAX_COST[s.vax];
-    c.bed += BED_UPKEEP * s.bed;
+    c.mask += MASK_COST[s.mask] * costK('mask');
+    c.dist += DIST_COST[s.dist] * costK('dist');
+    c.vax += VAX_COST[s.vax] * costK('vax');
+    c.bed += BED_UPKEEP * s.bed * costK('bed');
     c.law += lawOf(s).cost;
   });
-  for (let l = 1; l <= finalBed; l++) c.bed += BED_BUY[l];
+  for (let l = 1; l <= finalBed; l++) c.bed += BED_BUY[l] * costK('bed');
   return c;
 }
 

@@ -49,8 +49,9 @@ function renderMissions() {
   if (!el) return;
   const list = missionStatus(game);
   const c = COUNTRY_BY_ID[SCN.id];
-  el.innerHTML = `<b>🎯 ${c ? c.name : ''} 미션</b> <span class="hint">(교육용 게임 목표 · 역사적 평가 아님)</span> ` +
-    list.map(m => `<span class="chip ${m.ok ? 'done' : ''}" title="${esc(m.desc)}">${m.ok ? '✔' : '○'} ${esc(m.title)} · ${esc(m.now)}</span>`).join('');
+  el.innerHTML = `<div class="goal-line"><b>🎯 목표</b> ${DAYS}일 동안 예산 ${fmtNum(BUDGET)}억 원 안에서 감염·사망을 줄이고, 경제·의료·신뢰·형평성을 지키세요.</div>` +
+    `<div class="mission-chips"><b title="교육용 게임 목표이며 역사적 평가가 아닙니다">${c ? c.name : ''} 미션</b>` +
+    list.map(m => `<span class="chip ${m.ok ? 'done' : ''}" title="${esc(m.desc)}">${m.ok ? '✔' : '○'} ${esc(m.title)} · ${esc(m.now)}</span>`).join('') + '</div>';
 }
 
 const ACHIEVEMENTS = [
@@ -58,7 +59,7 @@ const ACHIEVEMENTS = [
   { id: 'early', icon: '⚡', title: '선제 대응', desc: '20일 안에 방역 정책 2개 이상을 시행했다.', test: (w) => earlyPolicyCount(w, 20) >= 2 },
   { id: 'nhs', icon: '🏥', title: '한 번도 넘지 않은 병상', desc: '병상 초과가 하루도 없었다.', test: (w) => w.overflowDays === 0 },
   { id: 'fair', icon: '🤝', title: '공정한 리더', desc: '사회적 형평성 70 이상으로 마쳤다.', test: (w) => w.equity >= 70 },
-  { id: 'frugal', icon: '💰', title: '알뜰 살림', desc: '예산을 40% 이상 남겼다.', test: (w) => w.budget >= BUDGET * 0.4 },
+  { id: 'frugal', icon: '💰', title: '알뜰 살림', desc: '예산을 40% 이상 남겼다.', test: (w) => w.budget - w.grantTotal >= BUDGET * 0.4 },
   { id: 'gamble', icon: '🎲', title: '운이 따른 모험가', desc: '위험(도박) 선택을 하고도 나쁜 일이 생기지 않았다.', test: (w) => w.decisions.some(d => { const e = EVENTS.find(x => x.id === d.id); return e && e.choices[d.i].risk && !d.bad; }) },
   { id: 'low', icon: '🛡', title: '방역 달인', desc: '누적 감염을 인구의 5% 미만으로 막았다.', test: (w) => cumPct(w) < 5 },
   { id: 'balance', icon: '⚖', title: '균형 잡힌 지도자', desc: '모든 평가 항목이 50점 이상이었다.', test: (w, res) => res.metrics.every(m => m.value >= 50) },

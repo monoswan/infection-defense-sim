@@ -17,13 +17,15 @@ const POLICY_META = {
   vax: { name: '백신 확보 및 접종', icon: '💉', side: '승인 직후에는 공급이 적고, 접종 격차와 거부 문제가 따를 수 있습니다.' },
 };
 
+Object.assign(POLICY_META, PREP_META);   // 대비 정책 6개 (prep.js)
+
 const SETUP_COST = { mask: [0, 0, 0], dist: [0, 0, 0, 0], vax: [0, 0, 0, 0] };
 const DAILY_OF = { mask: MASK_COST, dist: DIST_COST, vax: VAX_COST };
 
 function polChangeText(key, v, pay) {
   const def = POLICY_FX[key];
   const d = def.delay + SCN.lawDelay;
-  return `${POLICY_META[key].name}: ${def.levels[v]} · 시행 비용 ${pay}억, 하루 ${def.daily[v]}억` + (v > 0 ? ` · 효과는 ${d}일 뒤부터` : '');
+  return `${POLICY_META[key].name}: ${def.levels[v]} · 시행 비용 ${pay}억, 하루 ${fmtCost(def.daily[v] * costK(key))}억` + (v > 0 ? ` · 효과는 ${d}일 뒤부터` : '');
 }
 
 // 단계 이름·효과·비용을 정책별로 모은다 (국가 조건이 반영된 값)
@@ -34,6 +36,7 @@ function levelNames(key) {
 
 function effectText(key, v) {
   if (v === 0) return '효과 없음';
+  if (PREP_KEYS.includes(key)) return prepEffectLines(key).join(' · ');
   if (key === 'mask') return `전파력 −${Math.round(maskEff(v) * 100)}%`;
   if (key === 'dist') return `접촉 ${dailyContacts({ dist: v, lawMod: null }).toFixed(1)}명/일, 전파력 −${Math.round(distEff(v) * 100)}%`;
   if (key === 'vax') return `하루 접종 ${(VAX_RATE[v] * 100).toFixed(2)}% (승인 후 45일에 걸쳐 공급이 늘어남)`;
@@ -51,10 +54,10 @@ function effectText(key, v) {
 }
 
 function costText(key, v) {
-  if (key === 'bed') return `확충 80/100/120억(단계 도달 시 1회) + 단계당 하루 0.5억`;
-  const daily = key in DAILY_OF ? DAILY_OF[key][v] : POLICY_FX[key].daily[v];
-  const setup = key in DAILY_OF ? 0 : POLICY_FX[key].setup[v];
-  return `${setup ? '시행 ' + setup + '억 + ' : ''}하루 ${daily}억`;
+  if (key === 'bed') return `확충 ${[1, 2, 3].map(l => fmtCost(BED_BUY[l] * costK('bed'))).join('/')}억(단계 도달 시 1회) + 단계당 하루 ${fmtCost(BED_UPKEEP * costK('bed'))}억`;
+  const daily = (key in DAILY_OF ? DAILY_OF[key][v] : POLICY_FX[key].daily[v]) * costK(key);
+  const setup = (key in DAILY_OF ? 0 : POLICY_FX[key].setup[v]) * costK(key);
+  return `${setup ? '시행 ' + setup + '억 + ' : ''}하루 ${fmtCost(daily)}억`;
 }
 
 function delayText(key) {
@@ -90,14 +93,14 @@ function policyCardHtml(key) {
   const day = game.st.day;
   let controls = '', lockMsg = '', pending = '';
   if (key === 'bed') {
-    const cost = bedUpgradeCost(game.set.bed);
+    const cost = bedUpgradeCost(game.set.bed, game.set);
     controls = `<button data-key="bed" ${cost === null || game.ended ? 'disabled' : ''}>${cost === null ? '확충 완료 (최대)' : `병상 확충 (${cost}억 원)`}</button>`;
   } else {
     controls = '<div class="seg">' + names.map((n, i) => {
       const lock = policyLock(key, i, day);
       if (lock && i > cur) lockMsg = lock;
       const dis = game.ended || (key === 'dist' && game.auto) || !!lock;
-      return `<button data-key="${key}" data-v="${i}" class="${i === cur ? 'on' : ''}" ${dis ? 'disabled' : ''} title="${esc(lock)}">${esc(n)}${i > 0 && !lock && !(key in DAILY_OF) ? ` (${POLICY_FX[key].setup[i]}억)` : ''}</button>`;
+      return `<button data-key="${key}" data-v="${i}" class="${i === cur ? 'on' : ''}" ${dis ? 'disabled' : ''} title="${esc(lock)}">${esc(n)}${i > 0 && !lock && !(key in DAILY_OF) ? ` (${Math.round(POLICY_FX[key].setup[i] * costK(key))}억)` : ''}</button>`;
     }).join('') + '</div>';
     if (NEW_POLICIES.includes(key) && cur !== effLevel(key, game.pol[key], day)) {
       pending = `<p class="pending">⏳ 효과 대기 중: ${effLevel(key, game.pol[key], day) < cur ? '아직 이전 단계가 적용됩니다.' : ''} ${game.pol[key].since + POLICY_FX[key].delay + SCN.lawDelay - day}일 뒤 ${names[cur]} 효과가 시작됩니다.</p>`;
@@ -105,17 +108,24 @@ function policyCardHtml(key) {
   }
   const rows = key === 'bed'
     ? `<li>현재 병상 ${fmtNum(bedCapacity(game.set))}개 (기본 ${fmtNum(BASE_BEDS)}개, 확충 ${game.set.bed}/${BED_MAX}단계), 의료인력 상태 ${Math.round(game.med)} → 쓸 수 있는 병상 ${Math.round(lawOf(game.set).bedMul * 100)}%</li><li>확충 1단계 = +${fmtNum(BED_STEP)}개</li>`
+    : PREP_KEYS.includes(key) ? prepEffectLines(key).map(t => `<li>${esc(t)}</li>`).join('')
     : names.slice(1).map((n, i) => `<li><b>${esc(n)}</b>: ${esc(effectText(key, i + 1))} · ${esc(costText(key, i + 1))}</li>`).join('');
-  return `<article class="law-card policy-card ${cur > 0 ? 'active' : ''}">
-    <h3>${meta.icon} ${esc(meta.name)} <span class="curlvl">${key === 'bed' ? `확충 ${cur}/${BED_MAX}` : esc(names[cur])}</span>${POLICY_CONCEPT[key].map(c => `<span class="concept-chip">${CONCEPTS[c].icon} ${CONCEPTS[c].name.split(' ')[0]}</span>`).join('')}</h3>
-    ${controls}${lockMsg ? `<p class="lockmsg">🔒 ${esc(lockMsg)}</p>` : ''}${pending}
-    <section class="assume"><h4>🎮 게임에서의 가정 <small>실제 효과 수치가 아님 · 이 나라의 조건이 반영된 값</small></h4>
-      <ul>${rows}</ul><p><b>효과가 나타나기까지:</b> ${esc(delayText(key))}</p><p><b>부작용:</b> ${esc(meta.side)}</p></section>
-    ${historyHtml(key)}</article>`;
+  const state = cur > 0 ? (key === 'bed' ? `확충 ${cur}/${BED_MAX}` : esc(names[cur])) : '';
+  const prep = PREP_KEYS.includes(key);
+  return `<article class="law-card policy-card pc ${cur > 0 ? 'active' : ''}">
+    <div class="pc-top"><div class="pc-name">${meta.icon} ${esc(meta.name)}${state ? ` <span class="curlvl">${state}</span>` : ''}</div>
+      <div class="pc-ctl">${controls}</div></div>
+    <div class="pc-chips"><span title="비용">💰 ${pcCostChip(key)}</span><span title="준비 기간">⏱ ${pcDelayChip(key)}</span><span title="예상 효과">✨ ${esc(pcEffectChip(key))}</span></div>
+    ${lockMsg ? `<p class="lockmsg">🔒 ${esc(lockMsg)}</p>` : ''}${pending}${pcTimingNote(key)}
+    <details class="pc-more"><summary>자세히 보기</summary>
+      ${phaseNoteHtml(key)}
+      <section class="assume"><h4>🎮 게임에서의 가정 <small>${prep ? '교육용 가정 · 실제 코로나19 당시 검증된 효과가 아님' : '실제 효과 수치가 아님 · 이 나라의 조건이 반영된 값'}</small></h4>
+        <ul>${rows}</ul><p><b>효과가 나타나기까지:</b> ${esc(delayText(key))}</p><p><b>부작용·한계:</b> ${esc(meta.side)}</p></section>
+      ${POLICY_CONCEPT[key].map(c => `<span class="concept-chip">${CONCEPTS[c].icon} ${CONCEPTS[c].name.split(' ')[0]}</span>`).join('')}
+      ${historyHtml(key)}</details></article>`;
 }
 
 function buildPolicyMenu() {
-  document.getElementById('btn-laws').onclick = openPolicies;
   document.getElementById('btn-laws-close').onclick = closePolicies;
   document.getElementById('laws').onclick = e => { if (e.target.id === 'laws') closePolicies(); };
   document.getElementById('laws-list').onclick = e => {
@@ -152,20 +162,20 @@ function activePolicyList() {
 
 function renderPolicies() {
   const n = activePolicyList().length;
-  const open = document.getElementById('btn-laws');
-  open.textContent = n ? `📜 정책 관리 (${n}개 시행 중)` : '📜 정책 관리';
-  open.classList.toggle('on', n > 0);
   const bar = document.getElementById('active-policies');
   const list = activePolicyList();
-  bar.innerHTML = list.length ? '<b>시행 중:</b> ' + list.map(t => `<span class="chip pol">${esc(t)}</span>`).join('') : '<b>시행 중인 정책 없음</b> — 정책 관리에서 정책을 시행해 보세요.';
+  bar.dataset.go = 'policy';
+  bar.innerHTML = list.length ? `<span class="pc-icons">${list.map(t => `<span title="${esc(t)}">${esc(t.split(' ')[0])}</span>`).join('')}</span> <b>${list.length}개 시행 중</b> <span class="more">관리 →</span>` : '📜 시행 중인 정책 없음 <span class="more">정책 시행하기 →</span>';
   if (document.getElementById('laws').classList.contains('hidden')) return;
   const c = COUNTRY_BY_ID[SCN.id];
   document.getElementById('laws-title').textContent = c ? `📜 ${c.flag} ${c.name} 정책 관리` : '📜 정책 관리';
   document.getElementById('laws-budget').textContent = `남은 예산 ${fmtNum(game.budget)}억 원 · 하루 비용 ${dailyCost(game.set).toFixed(1)}억 원 · ${game.st.day}일차`;
   const list2 = document.getElementById('laws-list');
   const top = list2.scrollTop;
-  const openKeys = [...list2.querySelectorAll('details[open]')].map(d => d.closest('article').dataset.key);
-  list2.innerHTML = ALL_POLICIES.map(k => policyCardHtml(k).replace('<article ', `<article data-key="${k}" `)).join('');
-  list2.querySelectorAll('article').forEach(a => { if (openKeys.includes(a.dataset.key)) a.querySelector('details').open = true; });
+  const openKeys = [...list2.querySelectorAll('details.pc-more[open]')].map(d => d.closest('article').dataset.key);
+  list2.innerHTML = policyPageHtml();
+  renderPolPager();
+  renderPolLeft();
+  list2.querySelectorAll('article').forEach(a => { if (openKeys.includes(a.dataset.key)) a.querySelector('details.pc-more').open = true; });
   list2.scrollTop = top;
 }

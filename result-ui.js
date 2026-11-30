@@ -22,7 +22,7 @@ function scoreCardHtml(w) {
     ['시민 만족도', satisfactionOf(w).toFixed(1), '신뢰·경제·형평성을 합친 체감 지표 (게임 가정)'],
     ['정부 신뢰도', Math.round(w.trust), `시작 ${SCN.trust}`],
     ['취약계층의 피해', `형평성 ${Math.round(w.equity)}`, `낮을수록 취약계층 피해가 큼 (시작 ${SCN.equity})`],
-    ['예산', `${fmtNum(BUDGET - w.budget)}억 사용`, `남은 예산 ${fmtNum(w.budget)}억`],
+    ['예산', `${fmtNum(spentOf(w))}억 사용`, `남은 예산 ${fmtNum(w.budget)}억 (추가 확보 ${w.grants}회 +${fmtNum(w.grantTotal)}억)`],
   ];
   return `<h3>📋 ${COUNTRY_BY_ID[SCN.id].name} 위기관리 성적표</h3><div class="table-wrap"><table><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="hint">${r[2]}</td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -83,7 +83,8 @@ function missionsHtml(missions, ach) {
     <h3>🏆 이번에 얻은 업적</h3><p>${ach.length ? ach.map(a => `<span class="chip done" title="${esc(a.desc)}">${a.icon} ${esc(a.title)}</span>`).join(' ') : '<span class="hint">이번에는 새 업적이 없습니다.</span>'}</p>`;
 }
 
-function showResult() {
+// (이전 스크롤형 결과 화면 — 새 페이지형 화면은 result-nav.js의 showResult가 대신한다)
+function showResultScrollable() {
   const w = game;
   const a = w.st;
   const res = calcResult(w);

@@ -57,11 +57,16 @@ function pickEvent() {
 // 하루가 끝날 때 sketch.js의 advanceDay가 부른다
 function tickEvents() {
   if (!EVENTS_ON || game.ended || game.pending) return;
-  if (!game.eventPlan.length || game.st.day < game.eventPlan[0].day) return;
-  const item = game.eventPlan.shift();
-  const ev = item.id ? EVENTS.find(e => e.id === item.id) : pickEvent();
+  let ev = dueFundEvent();   // 예산 충원 이벤트가 먼저 (같은 날 겹치면 일반 이벤트는 다음 날로)
+  if (ev) game.lastFundDay = game.st.day;
+  else {
+    if (!game.eventPlan.length || game.st.day < game.eventPlan[0].day) return;
+    const item = game.eventPlan.shift();
+    ev = item.id ? EVENTS.find(e => e.id === item.id) : pickEvent();
+  }
   if (!ev) return;
   game.pending = ev;
+  game.evSel = -1;
   game.evSeen.push(ev.id);
   game.prevSpeed = game.speed;
   game.speed = 0;
@@ -70,7 +75,7 @@ function tickEvents() {
 }
 
 // ── 선택지 옆에 붙이는 장단점 표시 (실제 fx 값에서 계산하므로 문구와 어긋나지 않는다) ──
-function fxOf(ch) { return ch.fx; }
+function fxOf(ch) { return scaleFx(ch.fx); }   // 이 나라의 단가로 환산한 효과 (표시·예산 확인용)
 
 function arrows(v, big, small, goodUp) {
   const n = Math.abs(v) >= big ? 2 : Math.abs(v) >= small ? 1 : 0;
@@ -84,11 +89,12 @@ function eventTags(ch, ev) {
   const inf = ((m.beta || 1) - 1) * 10 * d + ((m.contact || 1) - 1) * 6 * d + (fx.infect || 0) / 400
     - (m.detect || 0) * 8 * d + ((m.imp || 1) - 1) * 2 * d + ((m.fatal || 1) - 1) * 4 * d;
   const eco = (fx.econ || 0) + (m.econ || 0) * (m.days || 0);
-  const bud = (fx.budget || 0) - (m.cost || 0) * (m.days || 0);
+  const k = SCN.costMul || 1, bud = (fx.budget || 0) - (m.cost || 0) * (m.days || 0);
   const defs = [
     ['감염 위험', arrows(inf, 1.5, 0.4, false)],
     ['경제', arrows(eco, 6, 1.5, true)],
-    ['예산', arrows(bud, 50, 10, true)],
+    ['예산', arrows(bud, 50 * k, 10 * k, true)],
+    ['재정 부담', arrows(-(fx.debt || 0), 25, 6, true)],
     ['신뢰', arrows(fx.trust || 0, 6, 2, true)],
     ['형평성', arrows(fx.equity || 0, 6, 2, true)],
     ['의료체계', arrows((fx.med || 0) + (m.beds || 0) / 150, 6, 2, true)],
@@ -96,7 +102,7 @@ function eventTags(ch, ev) {
   ];
   const tags = defs.filter(([, a]) => a).map(([name, a]) => ({ name, ...a }));
   // 비용이 드는 다른 선택지가 있을 때, 비용 없는 선택지의 장점(예산 절약)을 보여 준다
-  if (ev && !tags.some(t => t.name === '예산') && (fx.budget || 0) >= 0 && ev.choices.some(o => (o.fx.budget || 0) <= -10)) tags.push({ name: '예산 절약', text: '', good: true });
+  if (ev && !tags.some(t => t.name === '예산') && (fx.budget || 0) >= 0 && ev.choices.some(o => (fxOf(o).budget || 0) <= -10 * k)) tags.push({ name: '예산 절약', text: '', good: true });
   return tags;
 }
 
@@ -109,26 +115,7 @@ function eventBadge(ev) {
   return '<p class="ev-badge virtual">🎭 가상 시나리오 — 실제 사례를 참고해 만든 가상의 상황입니다</p>';
 }
 
-function showEvent(ev) {
-  const box = document.getElementById('event-box');
-  const btns = ev.choices.map((ch, i) => {
-    const fx = fxOf(ch);
-    const short = game.budget + (fx.budget || 0) < 0;
-    const tags = eventTags(ch, ev).map(t => `<span class="tag ${t.good ? 'good' : 'bad'}">${t.name} ${t.text}</span>`).join('');
-    const risk = ch.risk ? `<p class="risk">⚠ 위험: ${Math.round(ch.risk.p * 100)}% 확률로 나쁜 일이 더 생길 수 있습니다.</p>` : '';
-    return `<button class="choice" data-i="${i}" ${short ? 'disabled' : ''}>
-      <b>${esc(ch.label)}</b> <span class="cost">${fx.budget ? (fx.budget < 0 ? '−' : '+') + Math.abs(fx.budget) + '억' : ''}</span>${short ? ' <i>(예산 부족)</i>' : ''}
-      <span class="choice-note">${esc(ch.note)}</span>
-      <span class="tags">${tags}</span>${risk}</button>`;
-  }).join('');
-  box.innerHTML = `<h2>${ev.icon} ${esc(ev.title)}</h2>${eventBadge(ev)}
-    <p class="event-day">${game.st.day}일차 · 예산 ${fmtNum(game.budget)}억 · 신뢰 ${Math.round(game.trust)} · 경제 ${game.econ.toFixed(0)}</p>
-    <p>${esc(ev.text)}</p><div class="choices">${btns}</div>
-    <p class="hint">▲▼는 이 선택의 대략적인 방향이며 게임이 가정한 값입니다. 정답은 없고, 어떤 선택이든 무언가를 잃습니다.</p>`;
-  box.querySelectorAll('.choice').forEach(b => { b.onclick = () => chooseEvent(Number(b.dataset.i)); });
-  document.getElementById('event').classList.remove('hidden');
-  renderAll();
-}
+// showEvent(통합 특별사건 창)는 event-window.js에 있다.
 
 function chooseEvent(i) {
   const ev = game.pending;
@@ -137,6 +124,7 @@ function chooseEvent(i) {
   if (game.budget + (fxOf(ch).budget || 0) < 0) return notify('예산이 부족해 이 선택은 할 수 없습니다.');
   const r = applyAction(game, { t: 'ev', id: ev.id, i, u: rng() });   // 난수는 여기서 한 번만 뽑아 기록한다
   game.pending = null;
+  game.evSel = -1;
   document.getElementById('event').classList.add('hidden');
   notify(`결정: ${ch.label}${r.bad ? ' — ' + r.bad : ''}`);
   if (typeof conceptNote === 'function') conceptNote(ch);

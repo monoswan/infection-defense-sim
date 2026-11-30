@@ -28,9 +28,9 @@ function refreshPolicyInfo() {
   const m = Math.round(maskEff(2) * 100);
   const d = [1, 2, 3].map(l => Math.round(distEff(l) * 100));
   const c = [1, 2, 3].map(l => (CONTACT_BASE * (1 - distEff(l))).toFixed(1));
-  POLICY_INFO.mask.desc = `권고 ${Math.round(maskEff(1) * 100)}% / 의무 ${m}% 감소. 하루 0.5 / 1억 원.`;
-  POLICY_INFO.dist.desc = `단계별 접촉 10 → ${c.join(' / ')}명/일 (전파력 0/${d.join('/')}% 감소). 하루 0/2/4/7억 원.`;
-  POLICY_INFO.bed.desc = `기본 병상 ${fmtNum(BASE_BEDS)}개, 단계마다 +${fmtNum(BED_STEP)}개(최대 3단계). 확충 80 / 100 / 120억 원, 단계당 하루 유지비 0.5억 원.`;
+  POLICY_INFO.mask.desc = `권고 ${Math.round(maskEff(1) * 100)}% / 의무 ${m}% 감소. 하루 ${fmtCost(0.5 * costK('mask'))} / ${fmtCost(costK('mask'))}억 원.`;
+  POLICY_INFO.dist.desc = `단계별 접촉 10 → ${c.join(' / ')}명/일 (전파력 0/${d.join('/')}% 감소). 하루 0/${[2, 4, 7].map(v => fmtCost(v * costK('dist'))).join('/')}억 원.`;
+  POLICY_INFO.bed.desc = `기본 병상 ${fmtNum(BASE_BEDS)}개, 단계마다 +${fmtNum(BED_STEP)}개(최대 3단계). 확충 ${[80, 100, 120].map(v => fmtCost(v * costK('bed'))).join(' / ')}억 원, 단계당 하루 유지비 ${fmtCost(0.5 * costK('bed'))}억 원.`;
   for (const k of ['mask', 'dist', 'bed']) {
     const el = document.getElementById('desc-' + k);
     if (el) el.textContent = POLICY_INFO[k].desc;

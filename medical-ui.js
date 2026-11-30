@@ -25,7 +25,7 @@ function renderMedical() {
   const lm = lawOf(set);
   const useCol = use < 70 ? '#86efac' : use < 100 ? '#fde68a' : '#f87171';
   const medCol = game.med >= 60 ? '#86efac' : game.med >= 40 ? '#fde68a' : '#f87171';
-  const bedCost = bedUpgradeCost(set.bed);
+  const bedCost = bedUpgradeCost(set.bed, set);
   const warn = f.overDay !== null ? `<p class="warn">⚠ 지금 정책이 계속되면 약 ${f.overDay}일 뒤 중증 환자(${fmtNum(f.peak)}명)가 병상(${fmtNum(f.cap)}개)을 넘을 것으로 예상됩니다. (현재 정책 유지 가정의 추정)</p>`
     : `<p class="summary">앞으로 14일 동안은 병상이 버틸 것으로 예상됩니다 (중증 최대 ${fmtNum(f.peak)}명 / 병상 ${fmtNum(f.cap)}개, 현재 정책 유지 가정).</p>`;
   document.getElementById('medical-body').innerHTML = `
@@ -37,7 +37,7 @@ function renderMedical() {
     <canvas id="med-chart" class="cmp-canvas"></canvas>
     <div class="cmp-controls">
       <button id="med-bed" class="big" ${bedCost === null || game.ended ? 'disabled' : ''}>${bedCost === null ? '병상 확충 완료' : `병상 확충 (${bedCost}억 원, +${fmtNum(BED_STEP)}개)`}</button>
-      <button id="med-staff" class="big" ${game.staffBought >= STAFF_MAX || game.ended ? 'disabled' : ''}>의료인력 지원 (${STAFF_COST}억 원, 의료 상태 +${STAFF_GAIN}) · ${game.staffBought}/${STAFF_MAX}회</button>
+      <button id="med-staff" class="big" ${game.staffBought >= STAFF_MAX || game.ended ? 'disabled' : ''}>의료인력 지원 (${staffCost(set)}억 원, 의료 상태 +${STAFF_GAIN}) · ${game.staffBought}/${STAFF_MAX}회</button>
     </div>
     <p class="hint">남은 예산 ${fmtNum(game.budget)}억 원. 병상은 위기 전에 미리 늘려야 하고(Preparedness), 의료인력이 버텨야 체계가 무너지지 않습니다(Resilience). 효과 수치는 게임 가정입니다.</p>`;
   document.getElementById('med-bed').onclick = () => { buyBed(); };
@@ -53,7 +53,6 @@ function renderMedical() {
 
 function buildMedical() {
   const close = () => document.getElementById('medical').classList.add('hidden');
-  document.getElementById('btn-medical').onclick = () => { document.getElementById('medical').classList.remove('hidden'); renderMedical(); };
   document.getElementById('medical-close').onclick = close;
   document.getElementById('medical').onclick = e => { if (e.target.id === 'medical') close(); };
 }

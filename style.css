@@ -190,8 +190,6 @@ li { margin-bottom: 4px; }
 .chk-note { font-size: 12px !important; color: #cbd5e1; }
 .law-card > button { margin-top: 4px; }
 .law-card > button.big { margin-top: 4px; }
-#btn-laws { background: #7c3aed; color: #fff; font-weight: 700; }
-#btn-laws.on { background: #a78bfa; color: #0f172a; }
 
 /* 메인 메뉴·국가 선택·브리핑 화면 */
 .screen { min-height: calc(100vh - 32px); display: flex; align-items: center; justify-content: center; }

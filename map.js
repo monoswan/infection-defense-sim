@@ -39,7 +39,7 @@ function mapInit() {
 }
 
 function mapResize() {
-  mapState.w = Math.min(780, window.innerWidth - 56);
+  mapState.w = Math.min(780, window.innerWidth - 100);
   mapState.h = 280;
   mapState.canvas.width = mapState.w;
   mapState.canvas.height = mapState.h;
