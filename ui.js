@@ -62,7 +62,7 @@ function addLog(day, msg) {
 }
 
 function setPolicy(key, val) {
-  if (game.ended) return;
+  if (game.ended || game.set[key] === val) return;   // 이미 그 단계면 아무것도 하지 않는다 (기록·알림 중복 방지)
   const r = applyAction(game, { t: 'set', key, v: val });
   if (r.msg) notify(r.msg);
   if (r.ok && typeof policyConcept === 'function') policyConcept(key, val);
@@ -95,14 +95,21 @@ function toggleAuto() {
   renderAll();
 }
 
+function renderSpeedButtons() {
+  document.querySelectorAll('.speed').forEach(b => b.classList.toggle('on', Number(b.dataset.speed) === game.speed));
+}
+
+// 속도 변경은 즉시 반영하고 화면은 필요한 부분만 가볍게 갱신한다. 하루 진행 누적(acc)은 그대로라 날짜가 건너뛰지 않는다.
 function setSpeed(s) {
   if (game.ended || game.pending || !document.getElementById('prep-setup').classList.contains('hidden')) return;   // 미해결 이벤트·시작 전 대비 창에서는 시간이 흐르지 않는다
+  if (game.speed === s) return;
   game.speed = s;
-  renderAll();
+  renderSpeedButtons();
+  renderNextStep();
 }
 
 function buyBed() {
-  if (game.ended) return;
+  if (game.ended || tooSoon('bed')) return;   // 연타해도 한 번만 구매
   const r = applyAction(game, { t: 'bed' });
   if (r.msg) notify(r.msg);
   if (r.ok && typeof policyConcept === 'function') policyConcept('bed', game.set.bed);
@@ -113,7 +120,7 @@ function markActive(container, level) {
   [...container.children].forEach(b => b.classList.toggle('on', Number(b.dataset.level) === level));
 }
 
-function renderAll() {
+function renderAllNow() {   // 화면 갱신 본체. 직접 부르지 말고 renderAll()/requestRender()를 쓴다 (ui-core.js)
   const set = game.set;
   markActive(document.getElementById('seg-mask'), set.mask);
   document.querySelectorAll('#seg-mask button').forEach(b => { b.disabled = game.ended; });
@@ -131,12 +138,9 @@ function renderAll() {
   bedBtn.textContent = bedCost === null ? '확충 완료 (최대)' : `병상 확충 (${bedCost}억 원)`;
   bedBtn.disabled = bedCost === null || game.ended;
 
-  document.querySelectorAll('.speed').forEach(b => {
-    b.classList.toggle('on', Number(b.dataset.speed) === game.speed);
-  });
+  renderSpeedButtons();
   const rd = realDate(game.st.day);
-  document.getElementById('day-label').textContent = `${game.st.day}일차 / ${DAYS}일` + (rd ? ` · 실제 ${rd}경` : '');
-  document.getElementById('day-label').title = '게임용 압축 타임라인: 게임 1일 ≈ 실제 약 4일';
+  setText(document.getElementById('day-label'), `${game.st.day}일차 / ${DAYS}일` + (rd ? ` · 실제 ${rd}경` : ''));
   renderNow();
   renderStats();
   renderNextStep();
@@ -214,6 +218,7 @@ function econDeltaHtml() {
 }
 
 function renderStats() {
+  if (!isShown('detail') || !isShown('dpane-stats')) return;   // 보이지 않는 화면은 그리지 않는다 (열 때 showDetail이 그린다)
   const st = game.st, set = game.set;
   const cap = bedCapacity(set);
   const cards = [
@@ -233,8 +238,8 @@ function renderStats() {
     ['실효 재생산수 (추정)', currentRt().toFixed(2), currentRt() > 1 ? '#f87171' : '#86efac',
       '<div class="stat-note">1 넘으면 확산, 1 아래면 감소</div>'],
   ];
-  document.getElementById('stats').innerHTML = cards.map(([label, value, color, extra]) =>
+  setHtml(document.getElementById('stats'), cards.map(([label, value, color, extra]) =>
     `<div class="stat" data-label="${label}" title="${esc(METRIC_HELP[label] || '')}"><div class="stat-label">${label} ${helpHtml(label)}</div>` +
     `<div class="stat-value" style="color:${color}">${value}</div>${extra}</div>`
-  ).join('');
+  ).join(''));
 }

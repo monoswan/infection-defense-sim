@@ -3,10 +3,13 @@
 const RES_PAGES = ['종합 결과', '확산 분석', '정책·결정', '비교 시뮬레이션', '재난관리 학습'];
 let resIdx = 0, resCtx = null;
 
-function resDrawChart(i) {
+function resDrawChart(i, force) {
   const { w, res } = resCtx;
   const cv = document.querySelector(`#res-page-${i} .rp-canvas`);
   if (!cv) return;
+  const key = cv.clientWidth + 'x' + cv.clientHeight + ':' + (cv.dataset.chart === 'sim' ? resSim.sel : 0);
+  if (!force && cv._k === key) return;   // 이미 그린 그래프는 다시 계산하지 않는다
+  cv._k = key;
   if (cv.dataset.chart === 'spread') {
     const f = spreadFacts(w, res.base);
     drawResChart(cv, [
@@ -53,7 +56,7 @@ function showResult() {
     <footer class="res-nav"><button id="res-prev">◀ 이전</button>
       <div class="res-pager"><div id="res-dots">${RES_PAGES.map((t, i) => `<button data-i="${i}" title="${t}">${i + 1}</button>`).join('')}</div><span id="res-count"></span></div>
       <button id="res-next" class="primary">다음 ▶</button></footer></div>`;
-  box.classList.remove('hidden');
+  showModal(box);   // 부드럽게 나타난다
   document.getElementById('res-prev').onclick = () => resGo(resIdx - 1);
   document.getElementById('res-next').onclick = () => resGo(resIdx + 1);
   document.getElementById('res-dots').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) resGo(Number(b.dataset.i)); };
@@ -66,8 +69,8 @@ function showResult() {
   };
   document.getElementById('res-again').onclick = restartGame;
   document.getElementById('res-select').onclick = () => { game.ended = true; goToSelect(); };
-  document.getElementById('res-analyze').onclick = () => { box.classList.add('hidden'); renderDash(); openPanel('compare'); };
-  document.getElementById('res-records').onclick = () => { box.classList.add('hidden'); renderDash(); openPanel('records'); };
+  document.getElementById('res-analyze').onclick = () => { hideModal(box); renderDash(); openPanel('compare'); };
+  document.getElementById('res-records').onclick = () => { hideModal(box); renderDash(); openPanel('records'); };
   resGo(0);
   return res;
 }
@@ -76,7 +79,7 @@ function showResult() {
 function reopenResult() {
   if (!resCtx) return;
   hidePanels();
-  document.getElementById('result').classList.remove('hidden');
+  showModal('result');
   renderDash();
   resGo(resIdx);
 }

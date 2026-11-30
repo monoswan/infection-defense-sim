@@ -119,13 +119,17 @@ function eventBadge(ev) {
 
 function chooseEvent(i) {
   const ev = game.pending;
-  if (!ev || !ev.choices[i]) return;
+  if (!ev || !ev.choices[i]) return;   // 이미 처리된 사건이면 무시 — 아래에서 pending을 바로 비우므로 같은 사건은 한 번만 적용된다
   const ch = ev.choices[i];
-  if (game.budget + (fxOf(ch).budget || 0) < 0) return notify('예산이 부족해 이 선택은 할 수 없습니다.');
+  if (game.budget + (fxOf(ch).budget || 0) < 0) {
+    const cf = document.getElementById('ev-confirm');
+    if (cf) { cf.disabled = false; cf.textContent = '이 대응으로 확정'; }
+    return notify('예산이 부족해 이 선택은 할 수 없습니다.');
+  }
   const r = applyAction(game, { t: 'ev', id: ev.id, i, u: rng() });   // 난수는 여기서 한 번만 뽑아 기록한다
   game.pending = null;
   game.evSel = -1;
-  document.getElementById('event').classList.add('hidden');
+  hideModal('event');
   notify(`결정: ${ch.label}${r.bad ? ' — ' + r.bad : ''}`);
   if (typeof conceptNote === 'function') conceptNote(ch);
   game.speed = game.prevSpeed || 0;

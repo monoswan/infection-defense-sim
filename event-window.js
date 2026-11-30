@@ -139,17 +139,46 @@ function evChoiceHtml(ch, i, sel) {
     <div class="ch-meta">💰 ${need}${fx.debt ? `<br>🏦 재정 부담 ${fx.debt > 0 ? '+' : '−'}${Math.abs(fx.debt)} (현재 ${Math.round(game.debt)} → ${Math.max(0, Math.round(game.debt + fx.debt))})` : ''}<br>⏱ ${time}</div></button>`;
 }
 
-function evRightHtml(ev) {
+// 선택한 대응의 예상 효과·부작용 (선택이 바뀌면 이 부분만 바꾼다)
+function evDetailHtml(ev) {
   const sel = game.evSel === undefined ? -1 : game.evSel, ch = ev.choices[sel];
-  const [cid, why] = ch ? conceptsOf(ch) : [null, ''];
-  const detail = ch
-    ? `<div class="ev-detail"><h4>선택한 대응의 예상 효과와 부작용</h4><ul class="ev-fx">${fxLines(ch)}</ul>
-        <p class="hint">${CONCEPTS[cid].icon} ${CONCEPTS[cid].name}: ${esc(why)}</p></div>`
-    : '<div class="ev-detail empty"><p class="hint">선택지를 누르면 예상 효과와 부작용이 여기에 강조되어 나옵니다. 왼쪽의 상황 설명은 그대로 보입니다.</p></div>';
+  if (!ch) return '<div class="ev-detail empty"><p class="hint">선택지를 누르면 예상 효과와 부작용이 여기에 강조되어 나옵니다. 왼쪽의 상황 설명은 그대로 보입니다.</p></div>';
+  const [cid, why] = conceptsOf(ch);
+  return `<div class="ev-detail"><h4>선택한 대응의 예상 효과와 부작용</h4><ul class="ev-fx">${fxLines(ch)}</ul>
+    <p class="hint">${CONCEPTS[cid].icon} ${CONCEPTS[cid].name}: ${esc(why)}</p></div>`;
+}
+
+function evRightHtml(ev) {
+  const sel = game.evSel === undefined ? -1 : game.evSel;
   return `<h4>대응 결정 <small>선택지를 눌러 비교하세요</small></h4>
-    <div class="choices">${ev.choices.map((c, i) => evChoiceHtml(c, i, sel)).join('')}</div>${detail}
+    <div class="choices">${ev.choices.map((c, i) => evChoiceHtml(c, i, sel)).join('')}</div><div id="ev-detail-slot">${evDetailHtml(ev)}</div>
     <div class="ev-foot"><span class="hint">▲▼ 등은 게임이 가정한 값입니다. 확정하기 전에는 아무 효과도 적용되지 않습니다.</span>
-      <button id="ev-confirm" class="big" ${sel < 0 ? 'disabled' : ''}>이 대응으로 확정</button></div>`;
+      <button id="ev-confirm" class="big" ${sel < 0 ? 'disabled' : ''} title="${sel < 0 ? '먼저 대응 선택지를 고르세요' : ''}">이 대응으로 확정</button></div>`;
+}
+
+// 선택은 즉시 표시한다: 눌린 선택지 강조 + 효과 설명 부분만 교체 (전체를 다시 그리지 않으므로 클릭이 사라지지 않는다)
+function pickEventChoice(i) {
+  const ev = game.pending;
+  if (!ev || !ev.choices[i] || game.evSel === i) return;
+  const c = document.querySelector('#ev-right .choice[data-i="' + i + '"]');
+  if (!c || c.disabled) return;
+  game.evSel = i;
+  document.querySelectorAll('#ev-right .choice').forEach((x, k) => x.classList.toggle('picked', k === i));
+  const slot = document.getElementById('ev-detail-slot');
+  slot.innerHTML = evDetailHtml(ev);
+  const cf = document.getElementById('ev-confirm');
+  cf.disabled = false; cf.title = '';
+}
+
+// 버튼은 창을 다시 그려도 유지되도록 위임으로 한 번만 연결한다
+function buildEventWindow() {
+  document.getElementById('event-box').addEventListener('click', e => {
+    if (e.target.closest('#ev-dismiss')) return dismissEvent();
+    const ch = e.target.closest('#ev-right .choice');
+    if (ch) return pickEventChoice(Number(ch.dataset.i));
+    const cf = e.target.closest('#ev-confirm');
+    if (cf && !cf.disabled && game.evSel >= 0) { cf.disabled = true; cf.textContent = '적용 중…'; chooseEvent(game.evSel); }   // 누르는 즉시 잠가 중복 확정을 막는다
+  });
 }
 
 function renderEventRight(ev) {
@@ -157,19 +186,18 @@ function renderEventRight(ev) {
   const top = right.scrollTop;
   right.innerHTML = evRightHtml(ev);
   right.scrollTop = top;
-  right.querySelectorAll('.choice').forEach(c => {
-    c.onclick = () => { game.evSel = Number(c.dataset.i); renderEventRight(ev); };
-  });
-  document.getElementById('ev-confirm').onclick = () => { if (game.evSel >= 0) chooseEvent(game.evSel); };
 }
 
 function showEvent(ev) {
   const box = document.getElementById('event-box');
-  box.innerHTML = `<div class="ev-top"><span class="ev-tag">⚠ 특별사건 · 게임 일시정지 중</span>
-      <button id="ev-dismiss" class="ghost" title="결정을 보류하고 현황을 확인합니다. 게임은 멈춘 채 유지됩니다.">잠시 닫기 ✕</button></div>
-    <div class="ev-grid"><div class="ev-left" id="ev-left">${evLeftHtml(ev)}</div><div class="ev-right" id="ev-right"></div></div>`;
-  document.getElementById('ev-dismiss').onclick = dismissEvent;
-  renderEventRight(ev);
-  document.getElementById('event').classList.remove('hidden');
+  const key = ev.id + ':' + game.st.day;
+  if (box.dataset.key !== key || !box.firstChild) {   // 같은 사건을 다시 열 때는 내용을 다시 만들지 않는다 (스크롤·선택 그대로)
+    box.dataset.key = key;
+    box.innerHTML = `<div class="ev-top"><span class="ev-tag">⚠ 특별사건 · 게임 일시정지 중</span>
+        <button id="ev-dismiss" class="ghost" title="결정을 보류하고 현황을 확인합니다. 게임은 멈춘 채 유지됩니다.">잠시 닫기 ✕</button></div>
+      <div class="ev-grid"><div class="ev-left" id="ev-left">${evLeftHtml(ev)}</div><div class="ev-right" id="ev-right"></div></div>`;
+    renderEventRight(ev);
+  }
+  showModal('event');
   renderAll();
 }

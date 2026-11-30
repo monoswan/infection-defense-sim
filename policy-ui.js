@@ -94,16 +94,23 @@ function policyCardHtml(key) {
   let controls = '', lockMsg = '', pending = '';
   if (key === 'bed') {
     const cost = bedUpgradeCost(game.set.bed, game.set);
-    controls = `<button data-key="bed" ${cost === null || game.ended ? 'disabled' : ''}>${cost === null ? '확충 완료 (최대)' : `병상 확충 (${cost}억 원)`}</button>`;
+    const poor = cost !== null && cost > game.budget;
+    controls = `<button data-key="bed" class="${poor ? 'short' : ''}" ${cost === null || game.ended ? 'disabled' : ''} title="${cost === null ? '이미 최대 단계입니다' : poor ? `예산 부족: ${cost}억 필요 (남은 ${fmtNum(game.budget)}억)` : ''}">${cost === null ? '확충 완료 (최대)' : `병상 확충 (${cost}억 원)`}</button>`;
+    if (poor) lockMsg = `💰 예산 부족: 병상 확충에 ${cost}억이 필요합니다 (남은 ${fmtNum(game.budget)}억).`;
   } else {
     controls = '<div class="seg">' + names.map((n, i) => {
       const lock = policyLock(key, i, day);
       if (lock && i > cur) lockMsg = lock;
       const dis = game.ended || (key === 'dist' && game.auto) || !!lock;
-      return `<button data-key="${key}" data-v="${i}" class="${i === cur ? 'on' : ''}" ${dis ? 'disabled' : ''} title="${esc(lock)}">${esc(n)}${i > 0 && !lock && !(key in DAILY_OF) ? ` (${Math.round(POLICY_FX[key].setup[i] * costK(key))}억)` : ''}</button>`;
+      const pay = NEW_POLICIES.includes(key) && i !== cur ? Math.round(Math.max(0, POLICY_FX[key].setup[i] - POLICY_FX[key].setup[cur]) * (PREP_KEYS.includes(key) ? 1 : lawOf(game.set).setupMul) * costK(key)) : 0;
+      const poor = !dis && pay > game.budget;
+      if (poor && !lockMsg) lockMsg = `💰 예산 부족: ${names[i]} 시행에 ${pay}억이 필요합니다 (남은 ${fmtNum(game.budget)}억).`;
+      const why = lock || (key === 'dist' && game.auto ? '자동 조절 중에는 직접 고를 수 없습니다. 자동을 끄면 고를 수 있습니다.' : poor ? `예산 부족: ${pay}억 필요 (남은 ${fmtNum(game.budget)}억)` : '');
+      return `<button data-key="${key}" data-v="${i}" class="${i === cur ? 'on' : ''}${poor ? ' short' : ''}" ${dis ? 'disabled' : ''} title="${esc(why)}">${esc(n)}${i > 0 && !lock && !(key in DAILY_OF) ? ` (${Math.round(POLICY_FX[key].setup[i] * costK(key))}억)` : ''}</button>`;
     }).join('') + '</div>';
     if (NEW_POLICIES.includes(key) && cur !== effLevel(key, game.pol[key], day)) {
-      pending = `<p class="pending">⏳ 효과 대기 중: ${effLevel(key, game.pol[key], day) < cur ? '아직 이전 단계가 적용됩니다.' : ''} ${game.pol[key].since + POLICY_FX[key].delay + SCN.lawDelay - day}일 뒤 ${names[cur]} 효과가 시작됩니다.</p>`;
+      const tot = Math.max(1, POLICY_FX[key].delay + SCN.lawDelay - (PREP_KEYS.includes(key) ? 0 : delayCutOf(game.pol, day))), done = Math.min(tot, day - game.pol[key].since);
+      pending = `<p class="pending">⏳ 준비 중 ${done}/${tot}일 — ${Math.max(0, tot - done)}일 뒤 ${esc(names[cur])} 효과가 시작됩니다.${effLevel(key, game.pol[key], day) < cur ? ' (그때까지 이전 단계가 적용됩니다)' : ''}</p><div class="bar pbar"><i style="width:${Math.round(done / tot * 100)}%"></i></div>`;
     }
   }
   const rows = key === 'bed'
@@ -141,10 +148,12 @@ function buildPolicyMenu() {
 const openPolicies = () => { document.getElementById('laws').classList.remove('hidden'); renderPolicies(); };
 const closePolicies = () => document.getElementById('laws').classList.add('hidden');
 
+let polFlash = null;   // 방금 시행한 버튼: 화면을 다시 그린 뒤 짧게 반짝여 '눌렸다'를 알려 준다
 function setNewPolicy(key, v) {
-  if (game.ended) return;
+  if (game.ended || game.pol[key].level === v) return;   // 이미 그 단계면 아무것도 하지 않는다 (비용 중복 차감 방지)
   const r = applyAction(game, { t: 'pol', key, v });
   if (r.msg) notify(r.msg);
+  if (r.ok) polFlash = { key, v };
   if (r.ok && typeof policyConcept === 'function') policyConcept(key, v);
   renderAll();
 }
@@ -165,17 +174,23 @@ function renderPolicies() {
   const bar = document.getElementById('active-policies');
   const list = activePolicyList();
   bar.dataset.go = 'policy';
-  bar.innerHTML = list.length ? `<span class="pc-icons">${list.map(t => `<span title="${esc(t)}">${esc(t.split(' ')[0])}</span>`).join('')}</span> <b>${list.length}개 시행 중</b> <span class="more">관리 →</span>` : '📜 시행 중인 정책 없음 <span class="more">정책 시행하기 →</span>';
+  setHtml(bar, list.length ? `<span class="pc-icons">${list.map(t => `<span title="${esc(t)}">${esc(t.split(' ')[0])}</span>`).join('')}</span> <b>${list.length}개 시행 중</b> <span class="more">관리 →</span>`  : '📜 시행 중인 정책 없음 <span class="more">정책 시행하기 →</span>');
   if (document.getElementById('laws').classList.contains('hidden')) return;
   const c = COUNTRY_BY_ID[SCN.id];
-  document.getElementById('laws-title').textContent = c ? `📜 ${c.flag} ${c.name} 정책 관리` : '📜 정책 관리';
-  document.getElementById('laws-budget').textContent = `남은 예산 ${fmtNum(game.budget)}억 원 · 하루 비용 ${dailyCost(game.set).toFixed(1)}억 원 · ${game.st.day}일차`;
+  setText(document.getElementById('laws-title'), c ? `📜 ${c.flag} ${c.name} 정책 관리` : '📜 정책 관리');
+  setText(document.getElementById('laws-budget'), `남은 예산 ${fmtNum(game.budget)}억 원 · 하루 비용 ${dailyCost(game.set).toFixed(1)}억 원 · ${game.st.day}일차`);
   const list2 = document.getElementById('laws-list');
   const top = list2.scrollTop;
   const openKeys = [...list2.querySelectorAll('details.pc-more[open]')].map(d => d.closest('article').dataset.key);
-  list2.innerHTML = policyPageHtml();
+  if (setHtml(list2, policyPageHtml())) {   // 내용이 바뀔 때만 교체한다
+    list2.querySelectorAll('article').forEach(a => { if (openKeys.includes(a.dataset.key)) a.querySelector('details.pc-more').open = true; });
+    list2.scrollTop = top;
+  }
   renderPolPager();
   renderPolLeft();
-  list2.querySelectorAll('article').forEach(a => { if (openKeys.includes(a.dataset.key)) a.querySelector('details.pc-more').open = true; });
-  list2.scrollTop = top;
+  if (polFlash) {
+    const b = list2.querySelector(`button[data-key="${polFlash.key}"][data-v="${polFlash.v}"]`);
+    if (b) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); }
+    polFlash = null;
+  }
 }

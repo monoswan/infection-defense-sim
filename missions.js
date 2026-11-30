@@ -49,9 +49,9 @@ function renderMissions() {
   if (!el) return;
   const list = missionStatus(game);
   const c = COUNTRY_BY_ID[SCN.id];
-  el.innerHTML = `<div class="goal-line"><b>🎯 목표</b> ${DAYS}일 동안 예산 ${fmtNum(BUDGET)}억 원 안에서 감염·사망을 줄이고, 경제·의료·신뢰·형평성을 지키세요.</div>` +
+  setHtml(el, `<div class="goal-line"><b>🎯 목표</b> ${DAYS}일 동안 예산 ${fmtNum(BUDGET)}억 원 안에서 감염·사망을 줄이고, 경제·의료·신뢰·형평성을 지키세요.</div>` +
     `<div class="mission-chips"><b title="교육용 게임 목표이며 역사적 평가가 아닙니다">${c ? c.name : ''} 미션</b>` +
-    list.map(m => `<span class="chip ${m.ok ? 'done' : ''}" title="${esc(m.desc)}">${m.ok ? '✔' : '○'} ${esc(m.title)} · ${esc(m.now)}</span>`).join('') + '</div>';
+    list.map(m => `<span class="chip ${m.ok ? 'done' : ''}" title="${esc(m.desc)}">${m.ok ? '✔' : '○'} ${esc(m.title)} · ${esc(m.now)}</span>`).join('') + '</div>');
 }
 
 const ACHIEVEMENTS = [

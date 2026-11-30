@@ -305,3 +305,40 @@ button.choice.picked { border-color: var(--accent); background: #17304f; box-sha
 .ps-foot .big { margin: 0; }
 .ps-foot .ghost { border: 1px solid var(--line); }
 @media (max-width: 640px) { .ps-box { padding: 12px; } .ps-head h2 { font-size: 17px; } .ps-seg { width: 100%; } .ps-seg button { flex: 1; padding: 6px 4px; font-size: 12px; } .ps-intro { font-size: 12px; } }
+
+/* ───────── 클릭 반응성·피드백·짧은 전환 ───────── */
+button, [role="button"], .kpi, .trend, .alert-banner { touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; user-select: none; }
+button { min-height: 36px; transition: background-color .12s, color .12s, box-shadow .12s, filter .12s; }
+@media (pointer: coarse) { button { min-height: 44px; } .ghost.icon { min-width: 44px; height: 44px; } .seg button { min-height: 44px; } }
+/* 위치가 바뀌는 hover 효과는 가장자리에서 클릭을 놓치게 하므로 쓰지 않는다 (밝기·배경만 바꾼다) */
+.dock-main button:hover, .dock-main button.primary:hover { transform: none; }
+button:hover:not(:disabled), .kpi:hover { filter: brightness(1.14); }
+.dock-main button.primary:hover:not(:disabled) { filter: brightness(1.06); }
+button:active:not(:disabled), .kpi:active, .trend:active, .alert-banner:active { filter: brightness(.86); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .2); transition-duration: .04s; }
+button:focus-visible, .kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; }
+button.short:not(:disabled) { opacity: .78; box-shadow: inset 0 0 0 1px var(--mid); }
+button.on { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); }
+button.flash { animation: okflash .5s ease-out; }
+@keyframes okflash { 0% { box-shadow: 0 0 0 0 rgba(134, 239, 172, .85); } 100% { box-shadow: 0 0 0 12px rgba(134, 239, 172, 0); } }
+.pbar { height: 6px; margin: 2px 0 6px; background: var(--line); }
+.pbar i { background: #a78bfa; transition: width .3s ease; }
+.lockmsg { color: var(--mid); }
+
+/* 모달 열기·닫기 (약 150~200ms) */
+.modal.entering { animation: modalIn .18s ease-out; }
+.modal.entering > * { animation: boxIn .2s ease-out; }
+.modal.leaving { animation: modalOut .15s ease-in forwards; pointer-events: none; }
+@keyframes modalIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes boxIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes modalOut { to { opacity: 0; } }
+/* 화면 전환·결과 페이지 이동은 더 짧게 */
+.view, .dash { animation-duration: .18s; }
+.res-track { transition-duration: .25s; }
+.res-page { transition: visibility 0s .25s; }
+.res-page.cur { transition-delay: 0s; }
+
+/* 사용자가 '동작 줄이기'를 켰다면 애니메이션·전환을 사실상 끈다 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

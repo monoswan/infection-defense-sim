@@ -4,6 +4,7 @@ const BASE_MS = 6000;  // 1배속일 때 하루가 지나가는 시간(ms): 1배
 let game;
 let lastT = 0;
 let acc = 0;
+let chartsDirty = true, chartKey = -1;   // 상세 그래프는 보일 때, 데이터가 바뀌었을 때만 다시 그린다
 
 // 새 게임: 순수 월드(world.js)에 화면용 상태를 덧붙인다.
 function newGame() {
@@ -49,11 +50,11 @@ function setup() {
 function windowResized() {
   const [w, h] = canvasSize();
   resizeCanvas(w, h);
+  chartsDirty = true;
   mapResize();
 }
 
 function draw() {
-  clear();
   const now = performance.now();
   const dt = now - lastT;
   lastT = now;
@@ -65,13 +66,20 @@ function draw() {
     }
     if (game.pending) acc = 0;
   }
-  mapDraw(game.speed > 0 && !game.ended, game.set);
-  drawCharts(game.hist);
+  // 그리기는 해당 화면이 보일 때만 한다 (안 보이는 지도·그래프를 매 프레임 그리면 버튼 반응이 느려진다)
+  const detail = isShown('detail');
+  if (detail && isShown('dpane-map')) mapDraw(game.speed > 0 && !game.ended, game.set);
+  if (detail && isShown('dpane-charts') && (chartsDirty || chartKey !== game.hist.length)) {
+    clear();
+    drawCharts(game.hist);
+    chartsDirty = false;
+    chartKey = game.hist.length;
+  }
 }
 
 function restartGame() {
-  document.getElementById('result').classList.add('hidden');
-  document.getElementById('event').classList.add('hidden');
+  hideModal('result', false);
+  hideModal('event', false);
   document.getElementById('log').innerHTML = '';
   acc = 0;
   newGame();
@@ -96,7 +104,7 @@ function advanceDay() {
   } else {
     tickEvents();   // 위기 이벤트가 나오면 게임이 멈추고 선택 창이 뜬다
   }
-  renderAll();
+  requestRender();   // 같은 프레임의 여러 날은 한 번만 그린다 (ui-core.js)
 }
 
 function endGame() {

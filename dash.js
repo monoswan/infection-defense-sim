@@ -67,10 +67,10 @@ function renderKpis(alerts) {
     ['남은 예산', `${fmtNum(game.budget)}억`, has('budget') ? 'bad' : '',
       `<div class="kpi-sub">하루 ${dc.toFixed(1)}억${days !== null ? ` · 약 ${days}일 유지` : ''}</div>`, 'policy'],
   ];
-  document.getElementById('kpis').innerHTML = cards.map(([label, value, cls, extra, go]) =>
+  setHtml(document.getElementById('kpis'), cards.map(([label, value, cls, extra, go]) =>
     `<div class="kpi" role="button" tabindex="0" data-go="${esc(go)}">
       <div class="kpi-label">${label} ${helpHtml(label)}</div>
-      <div class="kpi-value ${cls}">${value}</div>${extra}</div>`).join('');
+      <div class="kpi-value ${cls}">${value}</div>${extra}</div>`).join(''));
 }
 
 function renderBanner(alerts) {
@@ -78,14 +78,14 @@ function renderBanner(alerts) {
   if (!alerts.length) {
     el.className = 'alert-banner ok';
     el.dataset.go = 'alerts';
-    el.innerHTML = '<span class="ab-main">✅ 긴급 알림 없음 — 지금은 안정적입니다</span>';
+    setHtml(el, '<span class="ab-main">✅ 긴급 알림 없음 — 지금은 안정적입니다</span>');
     return;
   }
   const a = alerts[0];
   el.className = 'alert-banner ' + a.kind;
   el.dataset.go = a.go;
-  el.innerHTML = `<span class="ab-main">${a.icon} <b>${esc(a.title)}</b> — ${esc(a.msg)}</span>` +
-    `<span class="ab-side">${alerts.length > 1 ? `외 ${alerts.length - 1}개 · ` : ''}자세히 →</span>`;
+  setHtml(el, `<span class="ab-main">${a.icon} <b>${esc(a.title)}</b> — ${esc(a.msg)}</span>` +
+    `<span class="ab-side">${alerts.length > 1 ? `외 ${alerts.length - 1}개 · ` : ''}자세히 →</span>`);
 }
 
 // 최근 30일 현재 감염자 추세를 작은 선 그래프로 그린다
@@ -93,6 +93,9 @@ function drawTrend() {
   const cv = document.getElementById('trend-canvas');
   const w = cv.clientWidth;
   if (!w) return;
+  const key = w + 'x' + cv.clientHeight + ':' + game.hist.length + ':' + game.st.cumInf;   // 같은 데이터·크기면 다시 그리지 않는다
+  if (cv._k === key) return;
+  cv._k = key;
   const dpr = window.devicePixelRatio || 1, hgt = cv.clientHeight || 110;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(hgt * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); }
   const ctx = cv.getContext('2d');
@@ -116,10 +119,11 @@ function drawTrend() {
   // 추세 한 줄 요약
   const prev = game.hist[game.hist.length - 8];
   const note = document.getElementById('trend-note');
-  if (!prev || prev.active < 1) { note.textContent = ''; return; }
+  if (!prev || prev.active < 1) { setText(note, ''); return; }
   const pct = Math.round((vals[vals.length - 1] / prev.active - 1) * 100);
-  note.textContent = Math.abs(pct) < 3 ? '7일간 보합' : `7일 전보다 ${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%`;
-  note.className = 'trend-note ' + (pct >= 3 ? 'bad' : pct <= -3 ? 'good' : '');
+  setText(note, Math.abs(pct) < 3 ? '7일간 보합' : `7일 전보다 ${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%`);
+  const nc = 'trend-note ' + (pct >= 3 ? 'bad' : pct <= -3 ? 'good' : '');
+  if (note.className !== nc) note.className = nc;
 }
 
 function renderDash() {
@@ -129,12 +133,11 @@ function renderDash() {
   renderKpis(alerts);
   renderBanner(alerts);
   drawTrend();
-  setBarSizes();
   const pend = document.getElementById('btn-pending-ev');
   pend.classList.toggle('hidden', !game.pending);
   document.getElementById('btn-result').classList.toggle('hidden', !game.ended || !document.getElementById('result').classList.contains('hidden'));
   const badge = document.getElementById('alert-badge');
-  badge.textContent = alerts.length;
+  setText(badge, String(alerts.length));
   badge.classList.toggle('hidden', !alerts.length);
   if (typeof renderPanelsLive === 'function') renderPanelsLive();
 }

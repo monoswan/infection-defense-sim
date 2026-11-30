@@ -13,7 +13,7 @@ const lastInGroup = { home: 'home', act: 'policy', analyze: 'detail-pane:stats',
 let detailPane = 'stats';
 
 function hideViews() { for (const id of VIEW_IDS) document.getElementById(id).classList.add('hidden'); }
-function hidePanels() { hideViews(); document.getElementById('event').classList.add('hidden'); }   // 이벤트는 미해결 상태로 남는다
+function hidePanels() { hideViews(); hideModal('event', false); }   // 이벤트는 미해결 상태로 남는다
 
 // 지금 보이는 화면을 'go' 문자열로 돌려준다 (없으면 'home')
 function currentGo() {
@@ -44,11 +44,10 @@ function syncDock() {
   const go = currentGo(), g = groupOf(go);
   if (g !== 'home') lastInGroup[g] = go;   // 🏠를 누르면 항상 현황으로 돌아온다
   document.querySelectorAll('#dock .dock-main button').forEach(b => b.classList.toggle('on', b.dataset.group === g));
-  document.getElementById('dock-sub').innerHTML = GROUPS[g].map(([k, t]) => {
+  setHtml(document.getElementById('dock-sub'), GROUPS[g].map(([k, t]) => {
     const n = k === 'alerts' && (game.alerts || []).length ? ` <i class="badge">${game.alerts.length}</i>` : '';
     return `<button data-go="${k}" class="${k === go ? 'on' : ''}">${t}${n}</button>`;
-  }).join('');
-  setBarSizes();
+  }).join(''));
   if (go === 'home') drawTrend();
 }
 
@@ -62,6 +61,8 @@ function showDetail(pane, label) {
   detailPane = pane || detailPane;
   document.getElementById('detail').classList.remove('hidden');
   for (const p of ['stats', 'charts', 'map']) document.getElementById('dpane-' + p).classList.toggle('hidden', p !== detailPane);
+  renderStats();
+  chartsDirty = true;   // 그래프는 보일 때만 그리므로 열 때 한 번 다시 그린다
   if (detailPane === 'charts' || detailPane === 'map') windowResized();
   document.querySelectorAll('#stats .stat').forEach(s => s.classList.remove('hl'));
   if (label) {
@@ -72,17 +73,17 @@ function showDetail(pane, label) {
 
 function renderAlerts() {
   const list = game.alerts || [];
-  document.getElementById('alerts-body').innerHTML = list.length
+  setHtml(document.getElementById('alerts-body'), list.length
     ? list.map(a => `<button class="alert-item ${a.kind}" data-go="${esc(a.go)}"><b>${a.icon} ${esc(a.title)}</b><span>${esc(a.msg)}</span></button>`).join('')
-    : '<p class="summary">현재 경고가 없습니다.</p>';
+    : '<p class="summary">현재 경고가 없습니다.</p>');
 }
 
 function renderEvlog() {
   const d = game.decisions || [];
-  document.getElementById('decisions').innerHTML = d.length
+  setHtml(document.getElementById('decisions'), d.length
     ? '<ul class="declist">' + d.slice().reverse().map(x =>
       `<li>${x.day}일차 · ${x.icon} <b>${esc(x.title)}</b><br>→ ${esc(x.label)}${x.bad ? ` <span class="bad-note">(${esc(x.bad)})</span>` : ''}</li>`).join('') + '</ul>'
-    : '<p class="hint">아직 내린 결정이 없습니다. 특별사건이 발생하면 여기에 쌓입니다.</p>';
+    : '<p class="hint">아직 내린 결정이 없습니다. 특별사건이 발생하면 여기에 쌓입니다.</p>');
 }
 
 // 열려 있는 화면만 새로 그린다 (renderAll마다 호출)
@@ -94,14 +95,17 @@ function renderPanelsLive() {
 
 // 특별사건 창만 잠깐 닫는다. 이벤트·선택지·일시정지는 그대로 유지된다.
 function dismissEvent() {
-  document.getElementById('event').classList.add('hidden');
+  hideModal('event');
   renderAll();
 }
 
 function buildDash() {
   window.addEventListener('resize', setBarSizes);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(setBarSizes); ro.observe(document.getElementById('topbar')); ro.observe(document.getElementById('dock')); }   // 메뉴 높이가 바뀔 때만 계산 (매 렌더마다 레이아웃을 읽지 않는다)
+  setBarSizes();
   buildPolPager();
   buildPrepSetup();
+  buildEventWindow();
   document.querySelectorAll('#dock .dock-main button').forEach(b => {
     b.onclick = () => openPanel(lastInGroup[b.dataset.group]);
   });
